@@ -149,6 +149,11 @@ internal sealed class RecordDatabase : IDisposable
         {
             this.places.Remove(record);
         }
+
+        foreach (var file in this.Book.TakeAbandonedFiles())
+        {
+            this.Files.DeleteFile(file);
+        }
     }
 
     private string ContextOf(string author, int index) => $"change|{this.Files.Id}|{author}|{index}";

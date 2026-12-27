@@ -14,7 +14,13 @@ internal sealed class TestPerson : IDisposable
 
     public Vault Vault { get => field ?? throw new InvalidOperationException("No vault yet."); set; }
 
-    public OpenVault Open { get => field ?? throw new InvalidOperationException("Not open yet."); set; }
+    public OpenVault Open
+    {
+        get => this.OpenIfUnlocked ?? throw new InvalidOperationException("Not open yet.");
+        set => this.OpenIfUnlocked = value;
+    }
+
+    public OpenVault? OpenIfUnlocked { get; private set; }
 
     public string RecoveryCode { get; private set; } = string.Empty;
 

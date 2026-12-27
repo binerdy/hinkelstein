@@ -31,7 +31,12 @@ internal sealed partial class SealedDatabase
     }
 
     public IReadOnlyList<string> Files => Directory.Exists(this.FilesFolder)
-        ? [.. Directory.EnumerateFiles(this.FilesFolder).Select(path => Path.GetFileName(path)).Where(name => !name.EndsWith(".new", StringComparison.Ordinal))]
+        ? [.. Directory.EnumerateFiles(this.FilesFolder).Where(path => Path.GetExtension(path).Length == 0).Select(path => Path.GetFileName(path))]
+        : [];
+
+    // Includes deleted ones, so other devices do not send them again.
+    public IReadOnlyList<string> KnownFiles => Directory.Exists(this.FilesFolder)
+        ? [.. Directory.EnumerateFiles(this.FilesFolder).Select(path => Path.GetFileNameWithoutExtension(path)).Distinct()]
         : [];
 
     private string FilesFolder => Path.Combine(this.folder, "files");
@@ -99,7 +104,14 @@ internal sealed partial class SealedDatabase
 
     public void WriteFile(string name, ReadOnlySpan<byte> content) => SafeFile.Replace(this.FilePath(name), content);
 
-    public void DeleteFile(string name) => File.Delete(this.FilePath(name));
+    public bool Wants(string file) => !this.HasFile(file) && !File.Exists(this.GonePath(file));
+
+    // The marker keeps other devices that still have the file from sending it back.
+    public void DeleteFile(string name)
+    {
+        SafeFile.Replace(this.GonePath(name), []);
+        File.Delete(this.FilePath(name));
+    }
 
     public void Delete()
     {
@@ -161,6 +173,8 @@ internal sealed partial class SealedDatabase
     private string LogPath(string device) => Path.Combine(this.folder, RequireSafeName(device) + ".log");
 
     private string HeadPath(string device) => Path.Combine(this.folder, RequireSafeName(device) + ".head");
+
+    private string GonePath(string name) => this.FilePath(name) + ".gone";
 
     private string FilePath(string name) => Path.Combine(this.FilesFolder, RequireSafeName(name));
 }

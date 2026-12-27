@@ -1,5 +1,4 @@
-﻿using System.Security.Cryptography;
-using System.Text.Json;
+﻿using System.Text.Json;
 using Hinkelstein.Core.Foundation.Cryptography;
 using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Storage;
@@ -29,11 +28,9 @@ internal sealed class LocalDevice : IDisposable
     // Databases the user does not want on this device.
     public IReadOnlyList<string> Declined => this.state.Declined;
 
-    public static LocalDevice Create(VaultPlace place, string name, Func<ReadOnlyMemory<byte>, Certificate> certify)
+    public static LocalDevice Create(VaultPlace place, ReadOnlyMemory<byte> seed, string name, Certificate certificate)
     {
-        var seed = RandomNumberGenerator.GetBytes(KeyDerivation.KeySize);
-        using var key = HybridSigningKey.FromSeed(seed);
-        var device = new LocalDevice(place, new LocalDeviceState(seed, certify(key.PublicKey), name, [], []));
+        var device = new LocalDevice(place, new LocalDeviceState(seed, certificate, name, [], []));
         device.Save();
         return device;
     }

@@ -1,5 +1,7 @@
 ﻿using System.Text;
 using Hinkelstein.Core.Foundation.Cryptography;
+using Hinkelstein.Core.Foundation.Identity;
+using Hinkelstein.Core.Foundation.Networking;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Vaults;
 
@@ -73,11 +75,20 @@ public sealed class DeviceList
         this.UpdateLinks();
     }
 
-    internal void Add(Link link)
+    internal static Link CreateLink(
+        Certificate certificate, LinkIntroduction introduction, SecureChannel channel, IReadOnlyList<string> databases)
     {
-        this.session.Device.SaveLink(link);
-        this.session.Keyring.StoreDevice(new KeyringDevice(link.Certificate, link.DeviceName, link.PersonName, null, IsRemoved: false));
+        using var beacon = channel.Export("beacon");
+        return new Link(certificate, introduction.DeviceName, introduction.PersonName, beacon.Span.ToArray(), databases);
+    }
+
+    internal LinkedDevice Add(Certificate certificate, LinkIntroduction introduction, SecureChannel channel)
+    {
+        this.session.Device.SaveLink(CreateLink(certificate, introduction, channel, []));
+        this.session.Keyring.StoreDevice(new KeyringDevice(
+            certificate, introduction.DeviceName, introduction.PersonName, null, IsRemoved: false));
         this.UpdateLinks();
+        return this.Linked.First(device => device.Id == certificate.Device);
     }
 
     internal void UpdateLinks()

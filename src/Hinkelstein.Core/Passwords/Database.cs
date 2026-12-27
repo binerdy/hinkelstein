@@ -75,13 +75,9 @@ public sealed class Database : IDisposable
     {
         confirmation.Use();
         var entries = this.RecycleBin.Select(entry => entry.Id).ToHashSet();
-        foreach (var attachment in this.Records.Book.OfKind(AttachmentKind).Where(record => entries.Contains(record["entry"]!)).ToList())
-        {
-            this.RemoveAttachment(attachment);
-        }
-
+        var attachments = this.Records.Book.OfKind(AttachmentKind).Where(record => entries.Contains(record["entry"]!)).Select(record => record.Id);
         var uses = this.Records.Book.OfKind(UseRecordKind).Where(use => entries.Contains(use["entry"]!)).Select(use => use.Id);
-        this.Records.Purge([.. entries, .. uses]);
+        this.Records.Purge([.. entries, .. attachments, .. uses]);
     }
 
     public void NoteUse(string entry, UseKind kind) =>
@@ -153,7 +149,7 @@ public sealed class Database : IDisposable
         confirmation.Use();
         if (this.Records.Book.Find(attachment) is { } record)
         {
-            this.RemoveAttachment(record);
+            this.Records.Purge([record.Id]);
         }
     }
 
@@ -189,15 +185,5 @@ public sealed class Database : IDisposable
         return this.Records.Book.OfKind(Entry.RecordKind)
             .Select(record => Entry.From(record, lastUses.TryGetValue(record.Id, out var time) ? time : null))
             .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase);
-    }
-
-    private void RemoveAttachment(Record attachment)
-    {
-        if (attachment["file"] is { } file)
-        {
-            this.Records.Files.DeleteFile(file);
-        }
-
-        this.Records.Purge([attachment.Id]);
     }
 }

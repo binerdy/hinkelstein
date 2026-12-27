@@ -1,4 +1,5 @@
-﻿using Hinkelstein.Core.Foundation.Identity;
+﻿using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Records;
 using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Foundation.Storage;
@@ -101,6 +102,8 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
         vault.SaveLock(vault.Lock.Replace(slots, keyringKeys));
         this.lockVersion = vault.Lock.Version;
     }
+
+    public LinkIntroduction Introduce() => new(vault.Device.Name, this.Keyring.UserName, vault.Device.Identity.Certificate);
 
     public void RotateKeyringKey() => keyringKeys.Rotate(this.Place.Time);
 

@@ -52,7 +52,9 @@ public sealed class Vault : IDisposable
 
         var person = new PersonIdentity(SecretBytes.Random(KeyDerivation.KeySize));
         var keys = KeyChain.Create(place.Time);
-        var device = LocalDevice.Create(place, deviceName, person.Certify);
+        var seed = RandomNumberGenerator.GetBytes(KeyDerivation.KeySize);
+        using var deviceKey = HybridSigningKey.FromSeed(seed);
+        var device = LocalDevice.Create(place, seed, deviceName, person.Certify(deviceKey.PublicKey));
         var vault = new Vault(place, device, VaultLock.Create(Passwords.Database.NewId(), salt, [yubiKey, recovery], keys));
         vault.SaveLock(vault.Lock);
 
