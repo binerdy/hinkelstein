@@ -1,0 +1,71 @@
+﻿using System.Text;
+using Hinkelstein.Core.Importing;
+using Hinkelstein.Core.Passwords;
+
+namespace Hinkelstein.Tests;
+
+public sealed class ImportTests
+{
+    [Theory]
+    [InlineData("keepass-3-aes.kdbx")]
+    [InlineData("keepass-4-argon2-aes.kdbx")]
+    [InlineData("keepass-4-argon2-chacha20.kdbx")]
+    public async Task A_KeePass_file_is_read_completely(string name)
+    {
+        var file = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+        Assert.True(Importer.NeedsPassword(file));
+
+        var result = Importer.Read(file, "test-password");
+
+        Assert.Equal(["Mail", "Wifi"], result.Entries.Select(entry => entry.Draft.Title));
+        var mail = result.Entries[0].Draft;
+        Assert.Equal(("obelix", "wild-böar-4711", "https://mail.example", string.Empty), (mail.UserName, mail.Password, mail.Website, mail.Group));
+        var wifi = result.Entries[1];
+        Assert.Equal(("magic&potion<1>", "PIN: 4711", "Village"), (wifi.Draft.Password, wifi.Draft.Notes, wifi.Draft.Group));
+        Assert.Equal("granite", Encoding.UTF8.GetString(Assert.Single(wifi.Files).Content.Span));
+        Assert.Equal(new SkippedItem("Wifi", SkipReason.OneTimeCode), Assert.Single(result.Skipped));
+        Assert.Equal(ImportProblem.WrongPassword, Assert.Throws<ImportException>(() => Importer.Read(file, "wrong")).Problem);
+    }
+
+    [Fact]
+    public void Browser_exports_are_understood_including_quotes_and_line_breaks()
+    {
+        const string Chrome = "name,url,username,password,note\r\nMail,https://mail.example/login,obelix,\"a,\"\"b\"\"\nc\",\"two\r\nlines\"\r\n,https://www.wifi.example,asterix,plain,\r\n";
+
+        var entries = Read(Chrome).Entries.Select(entry => entry.Draft).ToList();
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(("Mail", "a,\"b\"\nc", "two\r\nlines"), (entries[0].Title, entries[0].Password, entries[0].Notes));
+        Assert.Equal(("www.wifi.example", "plain"), (entries[1].Title, entries[1].Password));
+        Assert.Equal("x", Read("\"url\",\"username\",\"password\"\n\"https://a.example\",\"u\",\"x\"").Entries[0].Draft.Password);
+    }
+
+    [Fact]
+    public void Bitwarden_exports_are_understood_and_what_is_missing_is_listed()
+    {
+        const string Json = """
+            {"encrypted":false,"folders":[{"id":"f1","name":"Village"}],"items":[
+              {"type":1,"name":"Mail","folderId":"f1","notes":null,"fields":[{"name":"PIN","value":"4711"}],
+               "login":{"username":"obelix","password":"pw","totp":"ABC","uris":[{"uri":"https://mail.example"}],"fido2Credentials":[{"credentialId":"x"}]}},
+              {"type":2,"name":"Recipe","notes":"potion","folderId":null},
+              {"type":3,"name":"Card"}]}
+            """;
+
+        var result = Read(Json);
+
+        var mail = result.Entries[0].Draft;
+        Assert.Equal(("Village", "obelix", "pw", "https://mail.example", "PIN: 4711"), (mail.Group, mail.UserName, mail.Password, mail.Website, mail.Notes));
+        Assert.Equal((EntryKind.Note, "potion"), (result.Entries[1].Draft.Kind, result.Entries[1].Draft.Notes));
+        Assert.Equal([SkipReason.OneTimeCode, SkipReason.Passkey, SkipReason.UnknownKind], result.Skipped.Select(item => item.Reason));
+    }
+
+    [Theory]
+    [InlineData("hello", ImportProblem.UnknownFormat)]
+    [InlineData("{\"encrypted\":true}", ImportProblem.Encrypted)]
+    [InlineData("{broken", ImportProblem.UnknownFormat)]
+    [InlineData("", ImportProblem.UnknownFormat)]
+    public void Unusable_files_say_why(string content, ImportProblem problem) =>
+        Assert.Equal(problem, Assert.Throws<ImportException>(() => Read(content)).Problem);
+
+    private static ImportResult Read(string content) => Importer.Read(Encoding.UTF8.GetBytes(content), string.Empty);
+}
