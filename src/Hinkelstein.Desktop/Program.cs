@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Hinkelstein.Desktop.Windows;
 using Velopack;
 
 namespace Hinkelstein.Desktop;
@@ -8,7 +9,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        var setup = VelopackApp.Build().SetAutoApplyOnStartup(false);
+        if (OperatingSystem.IsWindows())
+        {
+            setup.OnAfterInstallFastCallback(_ => CommandPath.Add()).OnBeforeUninstallFastCallback(_ => CommandPath.Remove());
+        }
+
+        setup.Run();
         using var instance = SingleInstance.TryClaim();
         if (instance is null)
         {

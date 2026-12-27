@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Hinkelstein.Release" />
+    <InternalsVisibleTo Include="Hinkelstein.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Hinkelstein.App\Hinkelstein.App.csproj" />
   </ItemGroup>
 

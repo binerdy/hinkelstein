@@ -75,13 +75,21 @@ public sealed class UpdateTests : IDisposable
         Assert.Null(await new UpdateFinder(http, new Uri("https://releases.example/", UriKind.Absolute), ReleaseSigner.ReadAll("# none yet\n")).FindNewerAsync("2026-12-27.17", default));
     }
 
-    [Fact]
-    public void The_real_ssh_keygen_accepts_the_same_signatures_as_we_do()
+    [Theory]
+    [InlineData(SoftwareSshKey.Ed25519Kind)]
+    [InlineData(SoftwareSshKey.EcdsaKind)]
+    public void The_real_ssh_keygen_accepts_the_same_signatures_as_we_do(string kind)
     {
+        using var key = new SoftwareSshKey(kind);
+        var signature = key.Sign("hello"u8.ToArray(), Purpose);
+        Assert.True(SshSignature.IsValid(signature, "hello"u8, key.PrintPublicKey()));
+        Assert.False(SshSignature.IsValid(signature, "hallo"u8, key.PrintPublicKey()));
+        Assert.False(SshSignature.IsValid(key.Sign("hello"u8.ToArray(), Purpose, flags: 0), "hello"u8, key.PrintPublicKey()));
+
         var keygen = Path.Combine(Environment.SystemDirectory, "OpenSSH", "ssh-keygen.exe");
         Assert.SkipUnless(File.Exists(keygen), "OpenSSH for Windows is not installed.");
-        File.WriteAllText(Path.Combine(this.folder, "message.sig"), this.sshKey.Sign("hello"u8.ToArray(), Purpose));
-        File.WriteAllText(Path.Combine(this.folder, "allowed"), $"dev sk-ecdsa-sha2-nistp256@openssh.com {Convert.ToBase64String(this.sshKey.PrintPublicKey())}\n");
+        File.WriteAllText(Path.Combine(this.folder, "message.sig"), signature);
+        File.WriteAllText(Path.Combine(this.folder, "allowed"), $"dev {kind} {Convert.ToBase64String(key.PrintPublicKey())}\n");
 
         using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(keygen, $"-Y verify -f allowed -I dev -n {Purpose} -s message.sig")
         {

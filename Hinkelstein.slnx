@@ -5,6 +5,9 @@
     <Project Path="src/Hinkelstein.Core/Hinkelstein.Core.csproj" />
     <Project Path="src/Hinkelstein.Desktop/Hinkelstein.Desktop.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Hinkelstein.Release/Hinkelstein.Release.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Hinkelstein.Tests/Hinkelstein.Tests.csproj" />
   </Folder>

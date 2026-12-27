@@ -111,7 +111,7 @@ dotnet_diagnostic.CA1812.severity = none
 # The replacements exist only on newer phones, and the old calls keep working everywhere.
 dotnet_diagnostic.CA1422.severity = none
 
-[src/Hinkelstein.Cli/**.cs]
+[{src/Hinkelstein.Cli,tools}/**.cs]
 # Programs and scripts read this output, so it stays English.
 dotnet_diagnostic.CA1303.severity = none
 
