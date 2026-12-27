@@ -44,6 +44,19 @@ internal sealed partial class SealedDatabase
     public static string RequireSafeName(string name) =>
         SafeName().IsMatch(name) ? name : throw new InvalidDataException("This id cannot be a file name.");
 
+    public static bool IsSafeFileName(string name) => SafeFileName().IsMatch(name);
+
+    // Under the same lock as writing, so a copy never holds half a change.
+    public IReadOnlyList<(string Name, byte[] Content)> ReadAll()
+    {
+        lock (this.gate)
+        {
+            return [.. Directory.EnumerateFiles(this.folder, "*", SearchOption.AllDirectories)
+                .Where(path => Path.GetExtension(path) != ".new")
+                .Select(path => (Path.GetRelativePath(this.folder, path).Replace(Path.DirectorySeparatorChar, '/'), File.ReadAllBytes(path)))];
+        }
+    }
+
     public DeviceLog Log(string device)
     {
         lock (this.gate)
@@ -127,6 +140,9 @@ internal sealed partial class SealedDatabase
 
     [GeneratedRegex("^[A-Za-z0-9-]{1,80}$")]
     private static partial Regex SafeName();
+
+    [GeneratedRegex(@"^[A-Za-z0-9-]{1,80}(\.(log|head|gone))?$")]
+    private static partial Regex SafeFileName();
 
     private static string ToLine(SealedChange change) => JsonSerializer.Serialize(change, CoreJson.Default.SealedChange) + "\n";
 

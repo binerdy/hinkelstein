@@ -109,7 +109,7 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public async Task<Confirmation> ConfirmAsync(ISecurityKey securityKey, CancellationToken cancellation)
     {
-        using var keys = await vault.OpenLockAsync(securityKey, cancellation).ConfigureAwait(false);
+        using var keys = await vault.OpenLockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(false);
         return new Confirmation();
     }
 

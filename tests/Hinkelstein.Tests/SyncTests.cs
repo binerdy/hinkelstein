@@ -205,8 +205,8 @@ public sealed class SyncTests
         await desktop.Reopen();
 
         Assert.Equal(["Blue key", "Green", "Red"], desktop.Open.Keys.YubiKeys.Select(slot => slot.Name).Order());
-        using var opened = await desktop.Vault.UnlockAsync(green, default);
-        using var alsoOpened = await desktop.Vault.UnlockAsync(red, default);
+        using var opened = await desktop.UnlockWith(green);
+        using var alsoOpened = await desktop.UnlockWith(red);
         Assert.Single(alsoOpened.Databases.All[0].Entries);
     }
 

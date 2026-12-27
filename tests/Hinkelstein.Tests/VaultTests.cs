@@ -46,20 +46,20 @@ public sealed class VaultTests
     public async Task A_foreign_YubiKey_does_not_open_the_vault()
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");
-        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.Vault.UnlockAsync(new FakeYubiKey(), default));
-        Assert.Throws<WrongRecoveryCodeException>(() => obelix.Vault.Unlock(obelix.RecoveryCode[..^1] + "Z"));
+        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.UnlockWith(new FakeYubiKey()));
+        await Assert.ThrowsAsync<WrongRecoveryCodeException>(() => obelix.UnlockWith(obelix.RecoveryCode[..^1] + "Z"));
     }
 
     [Fact]
     public async Task The_recovery_code_opens_the_vault_until_it_is_replaced()
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");
-        obelix.Vault.Unlock(obelix.RecoveryCode).Dispose();
+        (await obelix.UnlockWith(obelix.RecoveryCode)).Dispose();
 
         var newCode = obelix.Open.Keys.ReplaceRecoveryCode(await obelix.Confirm());
 
-        Assert.Throws<WrongRecoveryCodeException>(() => obelix.Vault.Unlock(obelix.RecoveryCode));
-        obelix.Vault.Unlock(newCode).Dispose();
+        await Assert.ThrowsAsync<WrongRecoveryCodeException>(() => obelix.UnlockWith(obelix.RecoveryCode));
+        (await obelix.UnlockWith(newCode)).Dispose();
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class VaultTests
         await obelix.Open.Keys.AddAsync("Green key", second, await obelix.Confirm(), default);
         obelix.Open.Keys.Remove(obelix.Open.Keys.YubiKeys.First(slot => slot.Name == "Blue key").Id, await obelix.Confirm());
 
-        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.Vault.UnlockAsync(obelix.YubiKey, default));
-        using var reopened = await obelix.Vault.UnlockAsync(second, default);
+        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.UnlockWith(obelix.YubiKey));
+        using var reopened = await obelix.UnlockWith(second);
         Assert.Equal("wild-boar-4711", Assert.Single(reopened.Databases.All[0].Entries).Password);
         Assert.Throws<InvalidOperationException>(() => reopened.Keys.Remove(reopened.Keys.YubiKeys[0].Id, new Confirmation()));
     }
@@ -164,6 +164,6 @@ public sealed class VaultTests
         var slots = obelix.Vault.Lock.Slots;
         obelix.Vault.SaveLock(obelix.Vault.Lock with { Slots = [slots[0], slots[1] with { Name = "Caesar" }] });
 
-        await Assert.ThrowsAnyAsync<CryptographicException>(() => obelix.Vault.UnlockAsync(obelix.YubiKey, default));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => obelix.UnlockWith(obelix.YubiKey));
     }
 }

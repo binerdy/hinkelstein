@@ -37,6 +37,11 @@ public sealed class Vault : IDisposable
 
     internal VaultLock Lock { get; private set; }
 
+    internal DateTimeOffset ChangedAt =>
+        new DirectoryInfo(this.Place.DatabasesFolder).EnumerateFiles("*", SearchOption.AllDirectories)
+            .Append(new FileInfo(this.Place.LockPath))
+            .Max(file => new DateTimeOffset(file.LastWriteTimeUtc));
+
     internal SealedDatabase KeyringFiles => this.FilesOf(this.Id);
 
     public static bool ExistsIn(VaultPlace place) => File.Exists(place.LockPath) && File.Exists(place.DevicePath);
@@ -63,16 +68,11 @@ public sealed class Vault : IDisposable
         return new NewVault(vault, new OpenVault(session), code);
     }
 
-    public async Task<OpenVault> UnlockAsync(ISecurityKey securityKey, CancellationToken cancellation) =>
-        this.Open(await this.OpenLockAsync(securityKey, cancellation).ConfigureAwait(false));
-
-    public OpenVault Unlock(string recoveryCode)
+    public async Task<OpenVault> UnlockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        using var code = SlotKey.Parse(recoveryCode) ?? throw new WrongRecoveryCodeException();
-        using var slotKey = SlotKey.FromRecoveryCode(code);
-        var slot = this.Lock.Slots.FirstOrDefault(slot =>
-            slot.Kind == KeySlotKind.RecoveryCode && slot.PublicKey.Span.SequenceEqual(slotKey.PublicKey.Span));
-        return slot is null ? throw new WrongRecoveryCodeException() : this.Open(this.OpenLock(slot.Id, slotKey));
+        var session = new VaultSession(this, await this.OpenLockAsync(opener, cancellation).ConfigureAwait(false));
+        session.Start();
+        return new OpenVault(session);
     }
 
     public bool HasDatabase(string id) => Directory.Exists(Path.Combine(this.Place.DatabasesFolder, SealedDatabase.RequireSafeName(id)));
@@ -93,6 +93,14 @@ public sealed class Vault : IDisposable
             throw new InvalidOperationException("There is already a vault in this folder.");
         }
     }
+
+    internal IEnumerable<(string Name, byte[] Content)> ReadAllFiles() =>
+        Directory.EnumerateDirectories(this.Place.DatabasesFolder)
+            .SelectMany(folder => this.ReadFilesOf(Path.GetFileName(folder)))
+            .Prepend(("vault.lock", File.ReadAllBytes(this.Place.LockPath)));
+
+    internal IEnumerable<(string Name, byte[] Content)> ReadFilesOf(string database) => this.FilesOf(database).ReadAll()
+        .Select(file => ($"databases/{database}/{file.Name}", file.Content));
 
     internal SealedDatabase FilesOf(string database)
     {
@@ -139,13 +147,25 @@ public sealed class Vault : IDisposable
         SafeFile.Replace(this.Place.PendingLockPath, JsonSerializer.SerializeToUtf8Bytes(received, KeysJson.Default.VaultLock));
     }
 
-    internal async Task<KeyChain> OpenLockAsync(ISecurityKey securityKey, CancellationToken cancellation)
+    internal async Task<KeyChain> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        using var answer = await securityKey.DeriveSecretAsync(this.Lock.Credentials, this.Lock.Salt, cancellation).ConfigureAwait(false);
-        using var slotKey = SlotKey.FromYubiKey(answer.Secret);
-        var slot = this.Lock.Slots.FirstOrDefault(slot => slot.Credential.Span.SequenceEqual(answer.Credential.Span))
-            ?? throw new SecurityKeyException(SecurityKeyProblem.NotEnrolled);
-        return this.OpenLock(slot.Id, slotKey);
+        using var slot = await opener.OpenSlotAsync(this.Lock, cancellation).ConfigureAwait(false);
+        var pending = ReadLock(this.Place.PendingLockPath);
+        if (pending?.RemovedSlots.Contains(slot.Id) == true)
+        {
+            throw new SecurityKeyException(SecurityKeyProblem.NotEnrolled);
+        }
+
+        var keys = slot.Open(this.Lock);
+        if (pending?.Slots.Any(candidate => candidate.Id == slot.Id) == true)
+        {
+            using var pendingKeys = slot.Open(pending);
+            keys.Add(pendingKeys.Export());
+            this.SaveLock(this.Lock.MergeWith(pending, keys));
+            File.Delete(this.Place.PendingLockPath);
+        }
+
+        return keys;
     }
 
     internal IReadOnlyList<Invitation> Invitations() =>
@@ -166,34 +186,4 @@ public sealed class Vault : IDisposable
 
     private string InvitationPath(string database, string recipient) =>
         Path.Combine(this.Place.InvitationsFolder, $"{SealedDatabase.RequireSafeName(database)}-{SealedDatabase.RequireSafeName(recipient)}.json");
-
-    private OpenVault Open(KeyChain keys)
-    {
-        var session = new VaultSession(this, keys);
-        session.Start();
-        return new OpenVault(session);
-    }
-
-    private KeyChain OpenLock(string slot, HybridEncryptionKey slotKey)
-    {
-        var keys = this.Lock.Open(slot, slotKey);
-        if (ReadLock(this.Place.PendingLockPath) is { } pending)
-        {
-            if (pending.RemovedSlots.Contains(slot))
-            {
-                keys.Dispose();
-                throw new SecurityKeyException(SecurityKeyProblem.NotEnrolled);
-            }
-
-            if (pending.Slots.Any(candidate => candidate.Id == slot))
-            {
-                using var pendingKeys = pending.Open(slot, slotKey);
-                keys.Add(pendingKeys.Export());
-                this.SaveLock(this.Lock.MergeWith(pending, keys));
-                File.Delete(this.Place.PendingLockPath);
-            }
-        }
-
-        return keys;
-    }
 }

@@ -24,7 +24,7 @@ internal static class Network
         await offer.AcceptAsync(new Agreeing(), default);
         second.Vault = await joining;
         await SyncAsync(owner, second);
-        second.Open = await second.Vault.UnlockAsync(second.YubiKey, default);
+        second.Open = await second.UnlockWith(second.YubiKey);
         return second;
     }
 

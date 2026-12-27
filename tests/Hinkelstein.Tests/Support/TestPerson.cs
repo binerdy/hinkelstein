@@ -41,12 +41,16 @@ internal sealed class TestPerson : IDisposable
     {
         this.Lock();
         this.Vault = Vault.Load(this.Place);
-        this.Open = await this.Vault.UnlockAsync(this.YubiKey, default);
+        this.Open = await this.UnlockWith(this.YubiKey);
     }
+
+    public Task<OpenVault> UnlockWith(FakeYubiKey yubiKey) => this.Vault.UnlockAsync(new YubiKeyOpener(yubiKey), default);
+
+    public Task<OpenVault> UnlockWith(string recoveryCode) => this.Vault.UnlockAsync(new RecoveryCodeOpener(recoveryCode), default);
 
     public void Lock()
     {
-        this.Open.Dispose();
+        this.OpenIfUnlocked?.Dispose();
         this.Vault.Dispose();
     }
 

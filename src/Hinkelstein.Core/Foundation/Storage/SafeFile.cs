@@ -2,6 +2,9 @@
 
 internal static class SafeFile
 {
+    private const int Attempts = 12;
+
+    // In one step, so a crash leaves either the old or the new content.
     public static void Replace(string path, ReadOnlySpan<byte> content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -12,6 +15,25 @@ internal static class SafeFile
             stream.Flush(flushToDisk: true);
         }
 
-        File.Move(draft, path, overwrite: true);
+        MovePatiently(draft, path);
+    }
+
+    // Virus scanners on Windows hold on to fresh files for a moment.
+    private static void MovePatiently(string draft, string path)
+    {
+        var attempt = 1;
+        while (true)
+        {
+            try
+            {
+                File.Move(draft, path, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException && attempt < Attempts)
+            {
+                Thread.Sleep(attempt * 5);
+                attempt++;
+            }
+        }
     }
 }
