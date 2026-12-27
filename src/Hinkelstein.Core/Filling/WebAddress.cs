@@ -15,6 +15,10 @@ public static class WebAddress
 
     public static string HostOf(string address) => Parse(address)?.IdnHost ?? address;
 
+    // Without HTTPS anyone on the network could pose as the website.
+    public static bool IsProtected(string page) =>
+        Uri.TryCreate(page, UriKind.Absolute, out var visited) && IsProtected(visited);
+
     private static bool IsSamePlace(string savedAddress, Uri visited)
     {
         if (Parse(savedAddress) is not { } saved)
@@ -36,7 +40,6 @@ public static class WebAddress
             && saved.Contains('.', StringComparison.Ordinal)
             && visited.IdnHost.EndsWith($".{saved}", StringComparison.Ordinal));
 
-    // Without HTTPS anyone on the network could pose as the website.
     private static bool IsProtected(Uri visited) => visited.Scheme == Uri.UriSchemeHttps || visited.IsLoopback;
 
     private static Uri? Parse(string address)

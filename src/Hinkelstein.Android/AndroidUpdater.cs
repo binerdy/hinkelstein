@@ -1,0 +1,49 @@
+﻿using Android.Content;
+using Hinkelstein.App.Foundation;
+using Hinkelstein.Core.Updates;
+
+namespace Hinkelstein.Android;
+
+// Android checks its own signature on top of ours before it replaces the app.
+internal sealed class AndroidUpdater(Application application) : IUpdater
+{
+    private static readonly HttpClient Http = CreateClient();
+
+    private readonly UpdateFinder finder = new(Http, ReleaseSource.Address, ReleaseSource.Signers);
+    private string? ready;
+
+    public bool CanUpdate => this.finder.CanUpdate;
+
+    public async Task<string?> PrepareAsync(CancellationToken cancellation)
+    {
+        if (await this.finder.FindNewerAsync(AppVersion.Installed, cancellation) is not { } release
+            || release.Files.FirstOrDefault(file => file.Name.EndsWith(".apk", StringComparison.Ordinal)) is not { } package)
+        {
+            return null;
+        }
+
+        await this.finder.DownloadAsync(release, package.Name, SharedFiles.FolderOf(application), cancellation);
+        this.ready = SharedFiles.PathOf(application, package.Name);
+        return release.Version;
+    }
+
+    public void InstallAndRestart()
+    {
+        if (this.ready is null)
+        {
+            return;
+        }
+
+        using var intent = new Intent(Intent.ActionView);
+        intent.SetDataAndType(SharedFiles.AddressOf(application, this.ready), "application/vnd.android.package-archive");
+        intent.AddFlags(ActivityFlags.NewTask | ActivityFlags.GrantReadUriPermission);
+        application.StartActivity(intent);
+    }
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Hinkelstein");
+        return client;
+    }
+}

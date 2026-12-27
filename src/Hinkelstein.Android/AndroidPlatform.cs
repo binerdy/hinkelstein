@@ -1,0 +1,72 @@
+﻿using Android.Content;
+using Android.Net.Wifi;
+using Android.OS;
+using Android.Provider;
+using Hinkelstein.Android.SecurityKeys;
+using Hinkelstein.App.Foundation;
+using Hinkelstein.Core.Foundation.SecurityKeys;
+using Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
+using Hinkelstein.Core.Vaults;
+
+namespace Hinkelstein.Android;
+
+internal sealed class AndroidPlatform : IPlatform
+{
+    private readonly Application application;
+    private readonly Foreground foreground = new();
+    private readonly CodeCamera camera;
+
+    public AndroidPlatform(Application application)
+    {
+        this.application = application;
+        this.camera = new CodeCamera(this.foreground);
+        this.Updater = new AndroidUpdater(application);
+        application.RegisterActivityLifecycleCallbacks(this.foreground);
+        this.foreground.Left += (_, _) => this.Left?.Invoke(this, EventArgs.Empty);
+        this.HearOtherDevices();
+    }
+
+    public event EventHandler? Left;
+
+    public bool IsAway => this.foreground.IsAway;
+
+    public string DataFolder => this.application.NoBackupFilesDir!.AbsolutePath;
+
+    public string DeviceName => Settings.Global.GetString(this.application.ContentResolver, "device_name") ?? Build.Model ?? "Android";
+
+    public IDeviceProtection Protection { get; } = new KeystoreProtection();
+
+    public bool HasShell => false;
+
+    public bool CanFill => true;
+
+    public string TouchText => "busy.hold";
+
+    public bool CanScanCodes => true;
+
+    public IUpdater Updater { get; }
+
+    public ISecurityKey CreateSecurityKey(Dialogs dialogs) => new CtapSecurityKey(new PhoneConnector(this.foreground), new PinDialog(dialogs));
+
+    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => this.camera.ScanAsync(cancellation);
+
+    public void BringToFront()
+    {
+    }
+
+    public void ChooseForFilling()
+    {
+        using var intent = new Intent(Settings.ActionRequestSetAutofillService, global::Android.Net.Uri.Parse($"package:{this.application.PackageName}"));
+        this.foreground.Activity?.StartActivity(intent);
+    }
+
+    // Phones drop network broadcasts to save power unless an app asks for them.
+    private void HearOtherDevices()
+    {
+        var wifi = (WifiManager)this.application.GetSystemService(Context.WifiService)!;
+        var hearing = wifi.CreateMulticastLock("hinkelstein")!;
+        hearing.SetReferenceCounted(false);
+        this.foreground.Entered += (_, _) => hearing.Acquire();
+        this.foreground.Left += (_, _) => hearing.Release();
+    }
+}
