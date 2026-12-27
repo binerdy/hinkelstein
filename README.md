@@ -1,0 +1,42 @@
+# Hinkelstein
+
+A password manager without a server. Only your YubiKey opens it, and it is ready for quantum computers.
+
+- **YubiKey every time** – PIN and touch for every login that leaves the vault. No master password, no fingerprint, no back door.
+- **No account, no cloud** – your phone and your computers sync directly with each other, even while they are locked.
+- **Share with friends and family** – a whole database at a time. Take it back, and Hinkelstein lists the passwords to change.
+- **Fills in logins** – in Android apps and browsers, on your computer with a browser extension that checks the address.
+- **For developers** – `hink`, PowerShell SecretManagement and an SSH agent, so secrets stay out of scripts and history.
+- **More than logins** – notes, certificates, key pairs and files, with a history of who used what and when.
+- **Backs itself up** – encrypted, once a day, into a folder you choose.
+- **Updates you can trust** – signed by hand with a YubiKey and a post-quantum key.
+- **Light and dark, English and German.**
+
+**[How to use it](https://github.com/binerdy/hinkelstein/wiki)** ·
+[Cryptography](https://github.com/binerdy/hinkelstein/wiki/Cryptography) ·
+[Limits](https://github.com/binerdy/hinkelstein/wiki/Limits)
+
+> No independent expert has reviewed Hinkelstein yet. Until then, keep a second way into your most important accounts.
+
+## Install
+
+Download the file for your system from the [releases](https://github.com/binerdy/hinkelstein/releases): Android, Windows (x64)
+or Linux (x64). You need a YubiKey 5 or newer, better two.
+
+## Build
+
+You need the .NET SDK from [global.json](global.json). On Windows, run the scripts in Git Bash.
+
+```bash
+bash tools/check.sh                                                        # everything except Android, with all tests
+dotnet workload install android                                            # once
+dotnet build src/Hinkelstein.Android/Hinkelstein.Android.csproj            # the Android app
+```
+
+`HINKELSTEIN_DATA` lets the desktop app use another folder, so you can try things without touching your own vault.
+
+How the code is organised and why: [openspec/project.md](openspec/project.md).
+
+## Report a security problem
+
+Please [privately](https://github.com/binerdy/hinkelstein/security), not as an issue.

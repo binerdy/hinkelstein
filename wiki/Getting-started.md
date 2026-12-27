@@ -1,0 +1,57 @@
+# Getting started
+
+## You need
+
+- **Two YubiKeys**, series 5 or newer. One for every day, one in a safe place. With only one, a broken YubiKey leaves you with nothing but the paper code.
+- **A PIN on each YubiKey.** Set it in the Yubico Authenticator app, or in Windows under *Settings → Accounts → Sign-in options → Security key*.
+- **Pen and paper.**
+
+For a phone, choose a YubiKey with NFC or USB-C.
+
+## Install
+
+Get the file for your device from the [releases](https://github.com/binerdy/hinkelstein/releases).
+
+| Device | File | First start |
+| --- | --- | --- |
+| Windows | `Hinkelstein-win-Setup.exe` | Windows warns about an unknown publisher: *More info → Run anyway* |
+| Android | `Hinkelstein.apk` | Allow your browser to install apps |
+| Linux | `Hinkelstein-linux.AppImage` | Make it executable. Your user needs access to the YubiKey (package `libfido2` brings the rule) |
+
+macOS and iPhone are planned. See [Limits](Limits).
+
+## Create your vault
+
+1. Choose **Start with a new vault**.
+2. Enter your name (people you share with see it) and a name for the device.
+3. Enter your PIN and touch the YubiKey. It asks twice: once to register it, once to prove that it works.
+4. **Write the recovery code on paper.** Hinkelstein never shows it again. To check, it asks for the last four characters.
+
+> Do not photograph the recovery code and do not store it on a computer. It opens everything without a YubiKey.
+
+## Do these two things right away
+
+- **YubiKeys → Add**: your second YubiKey.
+- **Settings → Backup → Choose folder**: from now on Hinkelstein [backs up by itself](Backup-and-import).
+
+## Databases, groups, entries
+
+- A **database** is a folder with its own keys, for example *Personal*, *Work*, *Family*. You share whole databases, so make one per group of people.
+- An **entry** is a login, a note, a certificate or a key pair. Every entry can hold files, up to 100 MB each.
+- A **group** is a word you type on an entry. Entries with the same word stand together.
+
+The overview shows for every database when it was last opened and changed, which of your devices have it, and with whom it is shared.
+
+## New passwords
+
+**Generate** makes a password by the rules of the database: 24 characters unless you change it under **Manage database**.
+
+A website wants something special? Open **Advanced** below the button. What you set there counts for this one password only.
+
+## Who did what?
+
+Every entry has a **history**: who created, changed, viewed, copied or used it, on which device, and when. People appear with the name from their settings. Without a name you see a short ID that comes from their key, so nobody can pretend to be someone else.
+
+## It locks itself
+
+Hinkelstein locks when you leave the app, when the screen locks, and after one minute without use (you can choose up to five). While locked it still syncs and backs up, because it needs no passwords for that. A forgotten question does not keep it open: after three minutes it is cancelled.
