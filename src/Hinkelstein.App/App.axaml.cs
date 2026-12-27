@@ -43,12 +43,17 @@ public class App : Application
 
     private static MainView CreateView(Workspace workspace) => new() { DataContext = new MainFrame(workspace) };
 
-    private ContentControl ShowIn(Workspace workspace) => this.view = new ContentControl
+    private ContentControl ShowIn(Workspace workspace)
     {
-        Content = CreateView(workspace),
-        HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        VerticalContentAlignment = VerticalAlignment.Stretch,
-    };
+        this.view = new ContentControl
+        {
+            Content = CreateView(workspace),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        TopLevel.SetAutoSafeAreaPadding(this.view, false);
+        return this.view;
+    }
 
     private void Open(IPlatform platform)
     {

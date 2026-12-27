@@ -4,61 +4,64 @@
   xmlns:f="using:Hinkelstein.App.Foundation"
   xmlns:frame="using:Hinkelstein.App.Frame"
   x:Class="Hinkelstein.App.Frame.MainView"
-  x:DataType="frame:MainFrame">
+  x:DataType="frame:MainFrame"
+  TopLevel.AutoSafeAreaPadding="False">
   <Panel Background="{DynamicResource Ground}">
-    <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto,Auto">
-      <Border Width="220" Padding="12,20" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Grid.RowSpan="2" IsVisible="{Binding ShowsSideBar}">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="12,0,0,20">
-            <Path Classes="icon accent" Data="{StaticResource IconStone}" />
-            <TextBlock Text="Hinkelstein" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-          </StackPanel>
-          <Button DockPanel.Dock="Bottom" Command="{Binding LockCommand}" HorizontalAlignment="Stretch">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Classes="icon" Data="{StaticResource IconLock}" />
-              <TextBlock Text="{f:Text lock}" VerticalAlignment="Center" />
+    <frame:SafeArea>
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto,Auto">
+        <Border Width="220" Padding="12,20" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Grid.RowSpan="2" IsVisible="{Binding ShowsSideBar}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="12,0,0,20">
+              <Path Classes="icon accent" Data="{StaticResource IconStone}" />
+              <TextBlock Text="Hinkelstein" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
-          </Button>
+            <Button DockPanel.Dock="Bottom" Command="{Binding LockCommand}" HorizontalAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{StaticResource IconLock}" />
+                <TextBlock Text="{f:Text lock}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ListBox Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="frame:Section">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Path Classes="icon soft" Data="{Binding Icon, Converter={x:Static frame:IconConverter.Instance}}" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Column="1">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="12,16,12,8" MaxWidth="744" IsVisible="{Binding Navigator.Current.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+            <Button Classes="round" Command="{Binding Navigator.BackCommand}" IsVisible="{Binding Navigator.CanGoBack}" ToolTip.Tip="{f:Text back}" AutomationProperties.Name="{f:Text back}"><Path Classes="icon soft" Data="{StaticResource IconBack}" /></Button>
+            <TextBlock Grid.Column="1" Classes="title" Text="{Binding Navigator.Current.Title}" Margin="8,4" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="2" Classes="round" IsVisible="{Binding ShowsBottomBar}" Command="{Binding LockCommand}" ToolTip.Tip="{f:Text lock}" AutomationProperties.Name="{f:Text lock}"><Path Classes="icon soft" Data="{StaticResource IconLock}" /></Button>
+          </Grid>
+          <ContentControl Content="{Binding Navigator.Current}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </DockPanel>
+
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="soft" FontSize="11" Text="{Binding Version}" HorizontalAlignment="Right" Margin="0,2,12,6" />
+
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="4" IsVisible="{Binding ShowsBottomBar}">
           <ListBox Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="frame:Section">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Path Classes="icon soft" Data="{Binding Icon, Converter={x:Static frame:IconConverter.Instance}}" />
-                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                  <Path Classes="icon soft" Data="{Binding Icon, Converter={x:Static frame:IconConverter.Instance}}" HorizontalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="NoWrap" />
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-        </DockPanel>
-      </Border>
-
-      <DockPanel Grid.Column="1">
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="12,16,12,8" MaxWidth="744" IsVisible="{Binding Navigator.Current.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
-          <Button Classes="round" Command="{Binding Navigator.BackCommand}" IsVisible="{Binding Navigator.CanGoBack}" ToolTip.Tip="{f:Text back}" AutomationProperties.Name="{f:Text back}"><Path Classes="icon soft" Data="{StaticResource IconBack}" /></Button>
-          <TextBlock Grid.Column="1" Classes="title" Text="{Binding Navigator.Current.Title}" Margin="8,4" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-          <Button Grid.Column="2" Classes="round" IsVisible="{Binding ShowsBottomBar}" Command="{Binding LockCommand}" ToolTip.Tip="{f:Text lock}" AutomationProperties.Name="{f:Text lock}"><Path Classes="icon soft" Data="{StaticResource IconLock}" /></Button>
-        </Grid>
-        <ContentControl Content="{Binding Navigator.Current}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-      </DockPanel>
-
-      <TextBlock Grid.Row="1" Grid.Column="1" Classes="soft" FontSize="11" Text="{Binding Version}" HorizontalAlignment="Right" Margin="0,2,12,6" />
-
-      <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="4" IsVisible="{Binding ShowsBottomBar}">
-        <ListBox Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}">
-          <ListBox.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-          </ListBox.ItemsPanel>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="frame:Section">
-              <StackPanel Spacing="2" HorizontalAlignment="Center">
-                <Path Classes="icon soft" Data="{Binding Icon, Converter={x:Static frame:IconConverter.Instance}}" HorizontalAlignment="Center" />
-                <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="NoWrap" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Border>
-    </Grid>
+        </Border>
+      </Grid>
+    </frame:SafeArea>
 
     <frame:Overlays />
   </Panel>

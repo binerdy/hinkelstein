@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Hinkelstein.App.Databases;
 using Hinkelstein.App.Devices;
 using Hinkelstein.App.Entries;
@@ -77,6 +78,7 @@ public sealed class AppTests : IDisposable
 
         var asking = workspace.AskAsync(new Question { Title = Texts.Format("link.mine", "Phone"), Message = Texts.Get("link.compare"), Code = "482 913", Accept = Texts.Get("link.same"), Refuse = Texts.Get("link.different") });
         Picture("11-question");
+        AssertFits(window);
         workspace.Dialogs.CloseAll();
         Assert.False(await asking);
         workspace.Lock();
@@ -205,6 +207,17 @@ public sealed class AppTests : IDisposable
         recovery.LastCharacters = recovery.Code[^4..];
         recovery.FinishCommand.Execute(null);
         return workspace;
+    }
+
+    // Whatever is wider than the window gets cut off without a word.
+    private static void AssertFits(Window window)
+    {
+        var screen = new Rect(window.ClientSize);
+        Assert.All(window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible), button =>
+        {
+            var corner = button.TranslatePoint(default, window)!.Value;
+            Assert.InRange(corner.X, 0, screen.Width - button.Bounds.Width);
+        });
     }
 
     private static async Task<Question> QuestionAsync(Workspace workspace)

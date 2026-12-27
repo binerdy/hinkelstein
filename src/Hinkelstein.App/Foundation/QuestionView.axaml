@@ -4,7 +4,7 @@
   xmlns:f="using:Hinkelstein.App.Foundation"
   x:Class="Hinkelstein.App.Foundation.QuestionView"
   x:DataType="f:Question">
-  <Border Classes="card" Width="420" MaxWidth="420" Padding="24">
+  <Border Classes="card" MaxWidth="420" Padding="24">
     <StackPanel Spacing="14">
       <TextBlock Text="{Binding Title}" FontSize="19" FontWeight="SemiBold" />
       <ScrollViewer MaxHeight="260" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
