@@ -1,0 +1,169 @@
+﻿using System.Security.Cryptography;
+using Hinkelstein.Core.Foundation.SecurityKeys;
+using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Vaults;
+using Hinkelstein.Tests.Support;
+
+namespace Hinkelstein.Tests;
+
+public sealed class VaultTests
+{
+    private static readonly EntryDraft Mail = new() { Title = "Mail", UserName = "obelix", Password = "wild-boar-4711", Website = "https://mail.example" };
+
+    [Fact]
+    public async Task Everything_is_there_again_after_unlocking()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var entry = database.Add(Mail with { Group = "Village" });
+        database.Attach(entry, "menhir.txt", "granite"u8);
+        database.NoteUse(entry, UseKind.Copied);
+
+        await obelix.Reopen();
+
+        var reopened = Assert.Single(obelix.Open.Databases.All);
+        var mail = Assert.Single(reopened.Entries);
+        Assert.Equal(("Private", "Mail", "wild-boar-4711", "Village"), (reopened.Name, mail.Title, mail.Password, mail.Group));
+        Assert.Equal("Obelix", Assert.Single(reopened.UsesOf(mail.Id)).PersonName);
+        Assert.NotNull(mail.LastUsedAt);
+        using var attachment = reopened.OpenAttachment(Assert.Single(reopened.AttachmentsOf(mail.Id)).Id)!;
+        Assert.Equal("granite"u8.ToArray(), attachment.Span.ToArray());
+    }
+
+    [Fact]
+    public async Task Nothing_readable_reaches_the_disk()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Secret plans");
+        database.Attach(database.Add(Mail), "menhir.txt", "granite"u8);
+
+        var files = obelix.AllFilesAsText();
+
+        Assert.All(["Secret plans", "obelix", "Obelix", "wild-boar", "mail.example", "menhir", "granite"], secret => Assert.DoesNotContain(secret, files, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_foreign_YubiKey_does_not_open_the_vault()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.Vault.UnlockAsync(new FakeYubiKey(), default));
+        Assert.Throws<WrongRecoveryCodeException>(() => obelix.Vault.Unlock(obelix.RecoveryCode[..^1] + "Z"));
+    }
+
+    [Fact]
+    public async Task The_recovery_code_opens_the_vault_until_it_is_replaced()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Vault.Unlock(obelix.RecoveryCode).Dispose();
+
+        var newCode = obelix.Open.Keys.ReplaceRecoveryCode(await obelix.Confirm());
+
+        Assert.Throws<WrongRecoveryCodeException>(() => obelix.Vault.Unlock(obelix.RecoveryCode));
+        obelix.Vault.Unlock(newCode).Dispose();
+    }
+
+    [Fact]
+    public async Task A_second_YubiKey_can_be_added_and_the_first_removed()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("Private").Add(Mail);
+        var second = new FakeYubiKey();
+        Assert.True(obelix.Open.Keys.HasTooFewKeys);
+
+        await obelix.Open.Keys.AddAsync("Green key", second, await obelix.Confirm(), default);
+        obelix.Open.Keys.Remove(obelix.Open.Keys.YubiKeys.First(slot => slot.Name == "Blue key").Id, await obelix.Confirm());
+
+        await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.Vault.UnlockAsync(obelix.YubiKey, default));
+        using var reopened = await obelix.Vault.UnlockAsync(second, default);
+        Assert.Equal("wild-boar-4711", Assert.Single(reopened.Databases.All[0].Entries).Password);
+        Assert.Throws<InvalidOperationException>(() => reopened.Keys.Remove(reopened.Keys.YubiKeys[0].Id, new Confirmation()));
+    }
+
+    [Fact]
+    public async Task Rotating_a_YubiKey_replaces_its_secret()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var before = Assert.Single(obelix.Open.Keys.YubiKeys);
+
+        await obelix.Open.Keys.RotateAsync(before.Id, obelix.YubiKey, await obelix.Confirm(), default);
+        await obelix.Reopen();
+
+        var after = Assert.Single(obelix.Open.Keys.YubiKeys);
+        Assert.Equal(before.Name, after.Name);
+        Assert.False(before.Credential.Span.SequenceEqual(after.Credential.Span));
+    }
+
+    [Fact]
+    public async Task One_touch_confirms_one_destructive_action()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var first = obelix.Open.Databases.Create("First").Id;
+        var second = obelix.Open.Databases.Create("Second").Id;
+        var confirmation = await obelix.Confirm();
+
+        obelix.Open.Databases.DeleteEverywhere(first, confirmation);
+
+        Assert.Throws<InvalidOperationException>(() => obelix.Open.Databases.DeleteEverywhere(second, confirmation));
+        await obelix.Reopen();
+        Assert.Equal("Second", Assert.Single(obelix.Open.Databases.All).Name);
+    }
+
+    [Fact]
+    public async Task Emptying_the_recycle_bin_erases_the_entry_from_the_log()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var entry = database.Add(Mail);
+        database.Attach(entry, "menhir.txt", "granite"u8);
+        database.MoveToRecycleBin(entry);
+        Assert.Empty(database.Entries);
+        var sizeBefore = obelix.AllFilesAsText().Length;
+
+        database.EmptyRecycleBin(await obelix.Confirm());
+
+        Assert.Empty(database.RecycleBin);
+        Assert.True(obelix.AllFilesAsText().Length < sizeBefore);
+        await obelix.Reopen();
+        Assert.Empty(obelix.Open.Databases.All[0].RecycleBin);
+    }
+
+    [Fact]
+    public async Task Old_passwords_stay_in_the_history()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var entry = database.Add(Mail);
+
+        database.Edit(entry, Mail with { Password = "roman-helmet-12" });
+
+        Assert.Equal(
+            ["roman-helmet-12", "wild-boar-4711"],
+            database.HistoryOf(entry).Where(edit => edit.Field == "password").Select(edit => edit.Value));
+        Assert.Empty(database.Find(entry)!.Conflicts);
+    }
+
+    [Fact]
+    public async Task Changing_a_log_from_outside_is_noticed()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        database.Add(Mail);
+        var log = Directory.EnumerateFiles(Path.Combine(obelix.Place.DatabasesFolder, database.Id), "*.log").Single();
+        var lines = await File.ReadAllLinesAsync(log);
+        obelix.Lock();
+
+        await File.WriteAllLinesAsync(log, [lines[1], lines[0], .. lines[2..]]);
+
+        await Assert.ThrowsAsync<InvalidDataException>(obelix.Reopen);
+    }
+
+    [Fact]
+    public async Task A_smuggled_in_key_slot_is_noticed()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var slots = obelix.Vault.Lock.Slots;
+        obelix.Vault.SaveLock(obelix.Vault.Lock with { Slots = [slots[0], slots[1] with { Name = "Caesar" }] });
+
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => obelix.Vault.UnlockAsync(obelix.YubiKey, default));
+    }
+}

@@ -1,0 +1,59 @@
+﻿using Hinkelstein.Core.Foundation.Records;
+
+namespace Hinkelstein.Core.Passwords;
+
+public sealed record Entry : EntryDraft
+{
+    internal const string RecordKind = "entry";
+
+    public required string Id { get; init; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    public required DateTimeOffset EditedAt { get; init; }
+
+    public DateTimeOffset? LastUsedAt { get; init; }
+
+    public bool IsInRecycleBin { get; init; }
+
+    public required IReadOnlyList<EntryConflict> Conflicts { get; init; }
+
+    internal static Entry From(Record record, DateTimeOffset? lastUsedAt) =>
+        new()
+        {
+            Id = record.Id,
+            CreatedAt = record.CreatedAt.Time,
+            EditedAt = record.ChangedAt.Time,
+            LastUsedAt = lastUsedAt,
+            IsInRecycleBin = record["deleted"] is not null,
+            Conflicts = [.. record.Fields
+                .Where(field => field.Value.HasConflict)
+                .Select(field => new EntryConflict(field.Key, field.Value.Heads))],
+            Kind = Enum.TryParse<EntryKind>(record["kind"], out var kind) ? kind : EntryKind.Login,
+            Title = record["title"] ?? string.Empty,
+            Group = record["group"] ?? string.Empty,
+            UserName = record["userName"] ?? string.Empty,
+            Password = record["password"] ?? string.Empty,
+            Website = record["website"] ?? string.Empty,
+            Notes = record["notes"] ?? string.Empty,
+            Certificate = record["certificate"] ?? string.Empty,
+            PublicKey = record["publicKey"] ?? string.Empty,
+            PrivateKey = record["privateKey"] ?? string.Empty,
+            UseOnly = record["useOnly"] is not null,
+        };
+
+    internal static IEnumerable<(string Field, string? Value)> FieldsOf(EntryDraft draft) =>
+    [
+        ("kind", draft.Kind.ToString()),
+        ("title", draft.Title.Trim()),
+        ("group", draft.Group.Trim()),
+        ("userName", draft.UserName),
+        ("password", draft.Password),
+        ("website", draft.Website.Trim()),
+        ("notes", draft.Notes),
+        ("certificate", draft.Certificate),
+        ("publicKey", draft.PublicKey),
+        ("privateKey", draft.PrivateKey),
+        ("useOnly", draft.UseOnly ? "yes" : null),
+    ];
+}
