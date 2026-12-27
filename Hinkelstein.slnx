@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Hinkelstein.App/Hinkelstein.App.csproj" />
+    <Project Path="src/Hinkelstein.Cli/Hinkelstein.Cli.csproj" />
     <Project Path="src/Hinkelstein.Core/Hinkelstein.Core.csproj" />
     <Project Path="src/Hinkelstein.Desktop/Hinkelstein.Desktop.csproj" />
   </Folder>

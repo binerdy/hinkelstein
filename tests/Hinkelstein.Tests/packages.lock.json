@@ -262,6 +262,12 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "hink": {
+        "type": "Project",
+        "dependencies": {
+          "Hinkelstein.Core": "[0.0.0-dev, )"
+        }
+      },
       "hinkelstein.app": {
         "type": "Project",
         "dependencies": {
@@ -344,4 +350,4 @@
       }
     }
   }
-}
+}
