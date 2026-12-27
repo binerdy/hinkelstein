@@ -1,7 +1,6 @@
 ﻿using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Records;
-using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Foundation.Storage;
 using Hinkelstein.Core.Keys;
 using Hinkelstein.Core.Passwords;
@@ -107,9 +106,9 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public void RotateKeyringKey() => keyringKeys.Rotate(this.Place.Time);
 
-    public async Task<Confirmation> ConfirmAsync(ISecurityKey securityKey, CancellationToken cancellation)
+    public async Task<Confirmation> ConfirmAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        using var keys = await vault.OpenLockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(false);
+        using var keys = await vault.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
         return new Confirmation();
     }
 

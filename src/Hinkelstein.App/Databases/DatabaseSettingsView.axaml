@@ -1,0 +1,91 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:Hinkelstein.App.Databases"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Databases.DatabaseSettingsView"
+  x:DataType="databases:DatabaseSettingsPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="warning" IsVisible="{Binding HasToChange}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{f:Text database.toChangeHelp}" />
+          <ItemsControl ItemsSource="{Binding ToChange}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="entries:EntryItem">
+                <Button Classes="row" Command="{Binding $parent[ItemsControl].((databases:DatabaseSettingsPage)DataContext).OpenEntryCommand}" CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Classes="badge"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding HasConflict}" />
+                      <TextBlock Classes="soft" Text="{Binding LastUsed}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Spacing="12" IsVisible="{Binding IsMine}">
+        <TextBlock Classes="heading" Text="{f:Text name}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding Name}" />
+          <Button Grid.Column="1" Command="{Binding RenameCommand}" Content="{f:Text save}" />
+        </Grid>
+
+        <TextBlock Classes="heading" Text="{f:Text sharing.title}" />
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="soft" Text="{f:Text sharing.none}" IsVisible="{Binding HasNoFriends}" />
+            <ItemsControl ItemsSource="{Binding Friends}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="databases:Friend">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes.danger="{Binding IsMember}" Command="{Binding $parent[ItemsControl].((databases:DatabaseSettingsPage)DataContext).ToggleFriendCommand}" CommandParameter="{Binding}" Content="{Binding Action}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="quiet" Command="{Binding LinkFriendCommand}" Content="{f:Text sharing.link}" HorizontalAlignment="Left" Padding="0" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="12" IsVisible="{Binding HasRecycled}">
+        <TextBlock Classes="heading" Text="{f:Text bin.title}" />
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <ItemsControl ItemsSource="{Binding RecycleBin}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="entries:EntryItem">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Command="{Binding $parent[ItemsControl].((databases:DatabaseSettingsPage)DataContext).RestoreCommand}" CommandParameter="{Binding}" Content="{f:Text bin.restore}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="danger" Command="{Binding EmptyRecycleBinCommand}" Content="{f:Text bin.empty}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <TextBlock Classes="heading" Text="{f:Text database.more}" />
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Button Command="{Binding ExportCommand}" Content="{f:Text export.title}" HorizontalAlignment="Stretch" />
+          <Button Classes="danger" Command="{Binding RemoveFromDeviceCommand}" Content="{f:Text database.removeHereShort}" HorizontalAlignment="Stretch" />
+          <Button Classes="danger" Command="{Binding DeleteCommand}" Content="{f:Text database.deleteShort}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

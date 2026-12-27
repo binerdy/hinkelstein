@@ -1,0 +1,44 @@
+<Application
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:Hinkelstein.App.Databases"
+  xmlns:devices="using:Hinkelstein.App.Devices"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:keys="using:Hinkelstein.App.SecurityKeys"
+  xmlns:settings="using:Hinkelstein.App.Settings"
+  xmlns:unlocking="using:Hinkelstein.App.Unlocking"
+  xmlns:welcome="using:Hinkelstein.App.Welcome"
+  x:Class="Hinkelstein.App.App"
+  Name="Hinkelstein"
+  RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Frame/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#2F6B52" RegionColor="#FFFFFF" />
+        <ColorPaletteResources x:Key="Dark" Accent="#8CCBAC" RegionColor="#111311" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="/Frame/Theme.axaml" />
+  </Application.Styles>
+  <Application.DataTemplates>
+    <DataTemplate DataType="welcome:WelcomePage"><welcome:WelcomeView /></DataTemplate>
+    <DataTemplate DataType="welcome:RecoveryCodePage"><welcome:RecoveryCodeView /></DataTemplate>
+    <DataTemplate DataType="unlocking:LockedPage"><unlocking:LockedView /></DataTemplate>
+    <DataTemplate DataType="databases:OverviewPage"><databases:OverviewView /></DataTemplate>
+    <DataTemplate DataType="databases:DatabasePage"><databases:DatabaseView /></DataTemplate>
+    <DataTemplate DataType="databases:DatabaseSettingsPage"><databases:DatabaseSettingsView /></DataTemplate>
+    <DataTemplate DataType="entries:EntryPage"><entries:EntryView /></DataTemplate>
+    <DataTemplate DataType="entries:EntryEditorPage"><entries:EntryEditorView /></DataTemplate>
+    <DataTemplate DataType="devices:DevicesPage"><devices:DevicesView /></DataTemplate>
+    <DataTemplate DataType="devices:DeviceDatabasesPage"><devices:DeviceDatabasesView /></DataTemplate>
+    <DataTemplate DataType="keys:SecurityKeysPage"><keys:SecurityKeysView /></DataTemplate>
+    <DataTemplate DataType="settings:SettingsPage"><settings:SettingsView /></DataTemplate>
+  </Application.DataTemplates>
+</Application>

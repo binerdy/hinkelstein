@@ -1,0 +1,80 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:Hinkelstein.App.Databases"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Databases.OverviewView"
+  x:DataType="databases:OverviewPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+        <TextBox Text="{Binding Search}" PlaceholderText="{f:Text search}" />
+        <Button Classes="round" Command="{Binding ImportCommand}" Grid.Column="1" ToolTip.Tip="{f:Text overview.import}" AutomationProperties.Name="{f:Text overview.import}"><Path Classes="icon soft" Data="{StaticResource IconImport}" /></Button>
+        <Button Classes="round" Command="{Binding AddCommand}" Grid.Column="2" ToolTip.Tip="{f:Text overview.add}" AutomationProperties.Name="{f:Text overview.add}"><Path Classes="icon accent" Data="{StaticResource IconAdd}" /></Button>
+      </Grid>
+      <Border Classes="warning" IsVisible="{Binding HasTooFewKeys}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{f:Text keys.tooFew}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="danger" Command="{Binding OpenKeysCommand}" Content="{f:Text keys.addShort}" />
+        </Grid>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Results}" IsVisible="{Binding IsSearching}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="entries:EntryItem">
+            <Button Classes="row" Command="{Binding $parent[ItemsControl].((databases:OverviewPage)DataContext).OpenEntryCommand}" CommandParameter="{Binding}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Border Classes="badge"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding HasConflict}" />
+                  <TextBlock Classes="soft" Text="{Binding LastUsed}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl ItemsSource="{Binding Databases}" IsVisible="{Binding !IsSearching}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="databases:DatabaseCard">
+            <Border Classes="card" Padding="4">
+              <Button Classes="row" Command="{Binding $parent[ItemsControl].((databases:OverviewPage)DataContext).OpenDatabaseCommand}" CommandParameter="{Binding}">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Entries}" VerticalAlignment="Center" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+                    <StackPanel>
+                      <TextBlock Classes="soft" Text="{f:Text overview.lastUsed}" />
+                      <TextBlock Text="{Binding LastUsed}" FontSize="14" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="soft" Text="{f:Text overview.lastEdited}" />
+                      <TextBlock Text="{Binding LastEdited}" FontSize="14" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1">
+                      <TextBlock Classes="soft" Text="{f:Text overview.linked}" />
+                      <TextBlock Text="{Binding Linked}" FontSize="14" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1">
+                      <TextBlock Classes="soft" Text="{f:Text overview.shared}" />
+                      <TextBlock Text="{Binding Shared}" FontSize="14" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Button>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

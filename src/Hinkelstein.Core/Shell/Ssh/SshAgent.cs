@@ -1,6 +1,8 @@
 ﻿using System.Buffers.Binary;
 using System.IO.Pipes;
 using Hinkelstein.Core.Foundation.Ssh;
+using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.Core.Shell.Ssh;
 
@@ -15,6 +17,8 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
     private const byte SignRequest = 13;
     private const byte Signature = 14;
     private const int LargestMessage = 256 * 1024;
+
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
 
     private readonly CancellationTokenSource stop = new();
     private Task running = Task.CompletedTask;
@@ -39,6 +43,25 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
         return writer.ToArray();
     }
 
+    private static async Task<byte[]?> ReadAsync(NamedPipeServerStream pipe, CancellationToken cancellation)
+    {
+        var size = new byte[sizeof(int)];
+        if (await pipe.ReadAtLeastAsync(size, size.Length, throwOnEndOfStream: false, cancellation).ConfigureAwait(false) < size.Length)
+        {
+            return null;
+        }
+
+        var length = BinaryPrimitives.ReadInt32BigEndian(size);
+        if (length is < 1 or > LargestMessage)
+        {
+            throw new InvalidDataException("The SSH message is too large.");
+        }
+
+        var message = new byte[length];
+        await pipe.ReadExactlyAsync(message, cancellation).ConfigureAwait(false);
+        return message;
+    }
+
     private async Task AcceptAsync()
     {
         while (!this.stop.IsCancellationRequested)
@@ -61,46 +84,44 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
 
     private async Task TalkAsync(NamedPipeServerStream pipe)
     {
-        IReadOnlyList<SshIdentity> identities = [];
-        while (await this.ReadAsync(pipe).ConfigureAwait(false) is { } message)
+        while (await ReadAsync(pipe, this.stop.Token).ConfigureAwait(false) is { } message)
+        {
+            if (message[0] != RequestIdentities)
+            {
+                await this.WriteAsync(pipe, [Failure]).ConfigureAwait(false);
+            }
+            else if (!await approval.OpenAsync(vault => this.OfferAsync(pipe, vault), this.stop.Token).ConfigureAwait(false))
+            {
+                await this.WriteAsync(pipe, Describe([])).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Shows the public keys and waits for the client to pick one, which it does once the server has accepted it.
+    private async Task OfferAsync(NamedPipeServerStream pipe, OpenVault vault)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(this.stop.Token);
+        patience.CancelAfter(Patience);
+        var identities = SshIdentity.AllIn(vault);
+        await this.WriteAsync(pipe, Describe(identities)).ConfigureAwait(false);
+        while (await ReadAsync(pipe, patience.Token).ConfigureAwait(false) is { } message)
         {
             var reader = new SshReader(message);
             switch (reader.Byte())
             {
                 case RequestIdentities:
-                    identities = await approval.OpenAsync(this.stop.Token).ConfigureAwait(false);
                     await this.WriteAsync(pipe, Describe(identities)).ConfigureAwait(false);
                     break;
-                case SignRequest when identities.FirstOrDefault(identity => identity.PublicKey.Span.SequenceEqual(reader.Bytes().Span)) is { } identity:
+                case SignRequest when reader.Bytes() is var key && identities.FirstOrDefault(identity => identity.PublicKey.Span.SequenceEqual(key.Span)) is { } identity:
                     var signature = identity.Sign(reader.Bytes().Span, reader.Number());
-                    identities = [];
-                    await approval.NoteUseAsync(identity, this.stop.Token).ConfigureAwait(false);
+                    vault.Databases.Find(identity.Database)!.NoteUse(identity.Entry, UseKind.UsedToSign);
                     await this.WriteAsync(pipe, new SshWriter().Byte(Signature).Bytes(signature).ToArray()).ConfigureAwait(false);
-                    break;
+                    return;
                 default:
                     await this.WriteAsync(pipe, [Failure]).ConfigureAwait(false);
                     break;
             }
         }
-    }
-
-    private async Task<byte[]?> ReadAsync(NamedPipeServerStream pipe)
-    {
-        var size = new byte[sizeof(int)];
-        if (await pipe.ReadAtLeastAsync(size, size.Length, throwOnEndOfStream: false, this.stop.Token).ConfigureAwait(false) < size.Length)
-        {
-            return null;
-        }
-
-        var length = BinaryPrimitives.ReadInt32BigEndian(size);
-        if (length is < 1 or > LargestMessage)
-        {
-            throw new InvalidDataException("The SSH message is too large.");
-        }
-
-        var message = new byte[length];
-        await pipe.ReadExactlyAsync(message, this.stop.Token).ConfigureAwait(false);
-        return message;
     }
 
     private async Task WriteAsync(NamedPipeServerStream pipe, byte[] message)

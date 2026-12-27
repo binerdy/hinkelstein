@@ -1,0 +1,82 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:devices="using:Hinkelstein.App.Devices"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Devices.DevicesView"
+  x:DataType="devices:DevicesPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <Button Classes="primary" Command="{Binding ShowCodeCommand}" Content="{f:Text link.show}" HorizontalAlignment="Stretch" />
+        <Button Grid.Column="1" Command="{Binding EnterCodeCommand}" Content="{f:Text link.enter}" HorizontalAlignment="Stretch" />
+      </Grid>
+      <TextBlock Classes="heading" Text="{f:Text devices.mine}" />
+      <ItemsControl ItemsSource="{Binding Mine}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="devices:DeviceRow">
+            <Border Classes="card" Margin="0,0,0,12">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                  <Ellipse Width="9" Height="9" Fill="{DynamicResource Accent}" IsVisible="{Binding IsOnlineOrHere}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Classes="name" Text="{Binding Name}" />
+                    <TextBlock Classes="soft" Text="{Binding Status}" />
+                  </StackPanel>
+                  <Button Classes="round" Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).RenameCommand}" Grid.Column="2" CommandParameter="{Binding}" ToolTip.Tip="{f:Text device.rename}" AutomationProperties.Name="{f:Text device.rename}"><Path Classes="icon soft" Data="{StaticResource IconEdit}" /></Button>
+                  <Button Classes="round" Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).RemoveCommand}" Grid.Column="3" CommandParameter="{Binding}" IsVisible="{Binding CanRemove}" ToolTip.Tip="{f:Text remove}" AutomationProperties.Name="{f:Text remove}"><Path Classes="icon soft" Data="{StaticResource IconDelete}" /></Button>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                  <StackPanel>
+                    <TextBlock Classes="soft" Text="{f:Text device.version}" />
+                    <TextBlock Classes.danger="{Binding HasOldVersion}" Text="{Binding Version}" FontSize="14" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Classes="soft" Text="{f:Text overview.title}" />
+                    <TextBlock Text="{Binding Databases}" FontSize="14" />
+                  </StackPanel>
+                </Grid>
+                <Button Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).ChooseDatabasesCommand}" CommandParameter="{Binding}" Content="{f:Text device.chooseDatabases}" IsVisible="{Binding CanChooseDatabases}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="heading" Text="{f:Text devices.friends}" />
+      <TextBlock Classes="soft" Text="{f:Text devices.noFriends}" IsVisible="{Binding HasNoFriends}" Margin="4,0" />
+      <ItemsControl ItemsSource="{Binding Friends}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="devices:DeviceRow">
+            <StackPanel>
+              <TextBlock Classes="soft" Text="{Binding Owner}" Margin="4,0,0,4" />
+              <Border Classes="card" Margin="0,0,0,12">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                    <Ellipse Width="9" Height="9" Fill="{DynamicResource Accent}" IsVisible="{Binding IsOnlineOrHere}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="name" Text="{Binding Name}" />
+                      <TextBlock Classes="soft" Text="{Binding Status}" />
+                    </StackPanel>
+                    <Button Classes="round" Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).RenameCommand}" Grid.Column="2" CommandParameter="{Binding}" ToolTip.Tip="{f:Text device.rename}" AutomationProperties.Name="{f:Text device.rename}"><Path Classes="icon soft" Data="{StaticResource IconEdit}" /></Button>
+                    <Button Classes="round" Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).RemoveCommand}" Grid.Column="3" CommandParameter="{Binding}" IsVisible="{Binding CanRemove}" ToolTip.Tip="{f:Text remove}" AutomationProperties.Name="{f:Text remove}"><Path Classes="icon soft" Data="{StaticResource IconDelete}" /></Button>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <StackPanel>
+                      <TextBlock Classes="soft" Text="{f:Text device.version}" />
+                      <TextBlock Classes.danger="{Binding HasOldVersion}" Text="{Binding Version}" FontSize="14" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="soft" Text="{f:Text overview.title}" />
+                      <TextBlock Text="{Binding Databases}" FontSize="14" />
+                    </StackPanel>
+                  </Grid>
+                  <Button Command="{Binding $parent[ItemsControl].((devices:DevicesPage)DataContext).ChooseDatabasesCommand}" CommandParameter="{Binding}" Content="{f:Text device.chooseDatabases}" IsVisible="{Binding CanChooseDatabases}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

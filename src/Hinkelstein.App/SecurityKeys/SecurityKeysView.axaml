@@ -1,0 +1,41 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:keys="using:Hinkelstein.App.SecurityKeys"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.SecurityKeys.SecurityKeysView"
+  x:DataType="keys:SecurityKeysPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="warning" IsVisible="{Binding HasTooFewKeys}">
+        <TextBlock Text="{f:Text keys.tooFew}" />
+      </Border>
+      <ItemsControl ItemsSource="{Binding Keys}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="keys:SecurityKeyRow">
+            <Border Classes="card" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
+                <Path Classes="icon accent" Data="{StaticResource IconKey}" Margin="0,0,8,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Classes="name" Text="{Binding Name}" />
+                  <TextBlock Classes="soft" Text="{Binding Added}" />
+                </StackPanel>
+                <Button Classes="round" Command="{Binding $parent[ItemsControl].((keys:SecurityKeysPage)DataContext).RenameCommand}" Grid.Column="2" CommandParameter="{Binding}" ToolTip.Tip="{f:Text keys.rename}" AutomationProperties.Name="{f:Text keys.rename}"><Path Classes="icon soft" Data="{StaticResource IconEdit}" /></Button>
+                <Button Classes="round" Command="{Binding $parent[ItemsControl].((keys:SecurityKeysPage)DataContext).RotateCommand}" Grid.Column="3" CommandParameter="{Binding}" ToolTip.Tip="{f:Text keys.rotateShort}" AutomationProperties.Name="{f:Text keys.rotateShort}"><Path Classes="icon soft" Data="{StaticResource IconRefresh}" /></Button>
+                <Button Classes="round" Command="{Binding $parent[ItemsControl].((keys:SecurityKeysPage)DataContext).RemoveCommand}" Grid.Column="4" CommandParameter="{Binding}" IsVisible="{Binding CanRemove}" ToolTip.Tip="{f:Text remove}" AutomationProperties.Name="{f:Text remove}"><Path Classes="icon soft" Data="{StaticResource IconDelete}" /></Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Classes="primary" Command="{Binding AddCommand}" Content="{f:Text keys.add}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="heading" Text="{f:Text recovery.title}" />
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="soft" Text="{f:Text recovery.about}" />
+          <Button Command="{Binding ReplaceRecoveryCodeCommand}" Content="{f:Text recovery.replace}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

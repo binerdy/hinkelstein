@@ -1,0 +1,18 @@
+﻿namespace Hinkelstein.App.Settings;
+
+public sealed record AppSettings
+{
+    public string? Language { get; init; }
+
+    public AppTheme Theme { get; init; }
+
+    public int LockAfterMinutes { get; init; } = 1;
+
+    public string? BackupFolder { get; init; }
+
+    public string? BackupFolderName { get; init; }
+
+    public bool AnswersPrograms { get; init; } = true;
+
+    public bool AnswersSsh { get; init; } = true;
+}

@@ -1,0 +1,78 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  xmlns:passwords="using:Hinkelstein.Core.Passwords"
+  x:Class="Hinkelstein.App.Entries.EntryEditorView"
+  x:DataType="entries:EntryEditorPage">
+  <ScrollViewer>
+    <StackPanel Classes="form" MaxWidth="720" Margin="20,4,20,24" Spacing="10">
+      <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" DisplayMemberBinding="{Binding Name, x:DataType=entries:KindOption}" />
+      <TextBlock Text="{f:Text field.title}" />
+      <TextBox Text="{Binding Name}" />
+      <TextBlock Text="{f:Text field.group}" />
+      <AutoCompleteBox Text="{Binding Group}" ItemsSource="{Binding Groups}" MinimumPrefixLength="0" />
+
+      <TextBlock Text="{f:Text field.userName}" IsVisible="{Binding IsLogin}" />
+      <TextBox Text="{Binding UserName}" IsVisible="{Binding IsLogin}" />
+
+      <TextBlock Text="{f:Text field.password}" IsVisible="{Binding HasPassword}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasPassword}">
+        <TextBox Classes="mono" Text="{Binding Password}" />
+        <ToggleButton Grid.Column="1" IsChecked="{Binding IsGeneratorOpen}" Content="{f:Text generator.title}" CornerRadius="12" MinHeight="44" Padding="16,0" VerticalContentAlignment="Center" />
+      </Grid>
+      <Border Classes="card" IsVisible="{Binding IsGeneratorOpen}">
+        <StackPanel Spacing="12" DataContext="{Binding Generator}">
+          <TextBlock Classes="mono" Text="{Binding Result}" FontSize="17" TextAlignment="Center" />
+          <TextBlock Classes="soft" Classes.danger="{Binding !IsStrong}" Text="{Binding Strength}" TextAlignment="Center" />
+          <CheckBox IsChecked="{Binding IsPassphrase}" Content="{f:Text generator.passphrase}" />
+          <StackPanel IsVisible="{Binding !IsPassphrase}" Spacing="4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <Slider Minimum="8" Maximum="128" Value="{Binding Length}" TickFrequency="1" IsSnapToTickEnabled="True" />
+              <TextBlock Grid.Column="1" Text="{Binding Length}" VerticalAlignment="Center" Width="32" />
+            </Grid>
+            <CheckBox IsChecked="{Binding HasLetters}" Content="{f:Text generator.letters}" />
+            <CheckBox IsChecked="{Binding HasDigits}" Content="{f:Text generator.digits}" />
+            <CheckBox IsChecked="{Binding HasSymbols}" Content="{f:Text generator.symbols}" />
+            <CheckBox IsChecked="{Binding HasOnlyEasySymbols}" Content="{f:Text generator.easySymbols}" IsEnabled="{Binding HasSymbols}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsPassphrase}">
+            <Slider Minimum="6" Maximum="16" Value="{Binding Words}" TickFrequency="1" IsSnapToTickEnabled="True" />
+            <TextBlock Grid.Column="1" Text="{Binding Words}" VerticalAlignment="Center" Width="32" />
+          </Grid>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Command="{Binding GenerateCommand}" Content="{f:Text generator.again}" HorizontalAlignment="Stretch" />
+            <Button Grid.Column="1" Classes="primary" Command="{Binding $parent[UserControl].((entries:EntryEditorPage)DataContext).UseGeneratedCommand}" Content="{f:Text generator.use}" HorizontalAlignment="Stretch" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="{f:Text field.website}" IsVisible="{Binding IsLogin}" />
+      <TextBox Text="{Binding Website}" IsVisible="{Binding IsLogin}" PlaceholderText="https://" />
+
+      <TextBlock Text="{f:Text field.certificate}" IsVisible="{Binding IsCertificate}" />
+      <TextBox Classes="mono" Text="{Binding Certificate}" IsVisible="{Binding IsCertificate}" AcceptsReturn="True" MaxHeight="160" />
+      <Button Command="{Binding LoadCertificateCommand}" Content="{f:Text entry.load}" IsVisible="{Binding IsCertificate}" />
+
+      <StackPanel Classes="form" Spacing="10" IsVisible="{Binding IsKeyPair}">
+        <WrapPanel>
+          <Button Classes="chip" Command="{Binding CreateKeyPairCommand}" CommandParameter="{x:Static passwords:KeyPairKind.Ed25519}" Content="{f:Text keyPair.ed25519}" />
+          <Button Classes="chip" Command="{Binding CreateKeyPairCommand}" CommandParameter="{x:Static passwords:KeyPairKind.P256}" Content="{f:Text keyPair.p256}" />
+          <Button Classes="chip" Command="{Binding CreateKeyPairCommand}" CommandParameter="{x:Static passwords:KeyPairKind.Rsa4096}" Content="{f:Text keyPair.rsa}" />
+          <Button Classes="chip" Command="{Binding LoadPrivateKeyCommand}" Content="{f:Text entry.load}" />
+        </WrapPanel>
+        <TextBlock Text="{f:Text field.privateKey}" />
+        <TextBox Classes="mono" Text="{Binding PrivateKey}" AcceptsReturn="True" MaxHeight="160" FontSize="12" />
+        <TextBlock Text="{f:Text field.publicKey}" />
+        <TextBox Classes="mono" Text="{Binding PublicKey}" AcceptsReturn="True" MaxHeight="160" FontSize="12" />
+        <CheckBox IsChecked="{Binding IsUseOnly}" Content="{f:Text entry.useOnly}" />
+        <TextBlock Classes="soft" Text="{f:Text entry.useOnlyHelp}" />
+      </StackPanel>
+
+      <TextBlock Text="{f:Text field.notes}" />
+      <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" />
+      <Button Classes="primary" Command="{Binding SaveCommand}" Content="{f:Text save}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

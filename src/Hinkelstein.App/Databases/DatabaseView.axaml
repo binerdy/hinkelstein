@@ -1,0 +1,56 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:Hinkelstein.App.Databases"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Databases.DatabaseView"
+  x:DataType="databases:DatabasePage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+        <TextBox Text="{Binding Search}" PlaceholderText="{f:Text search}" />
+        <Button Classes="round" Command="{Binding OpenSettingsCommand}" Grid.Column="1" ToolTip.Tip="{f:Text database.settings}" AutomationProperties.Name="{f:Text database.settings}"><Path Classes="icon soft" Data="{StaticResource IconSettings}" /></Button>
+        <Button Classes="round" Command="{Binding AddCommand}" Grid.Column="2" ToolTip.Tip="{f:Text entry.new}" AutomationProperties.Name="{f:Text entry.new}"><Path Classes="icon accent" Data="{StaticResource IconAdd}" /></Button>
+      </Grid>
+      <Border Classes="warning" IsVisible="{Binding HasPasswordsToChange}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{Binding PasswordsToChangeText}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="danger" Command="{Binding OpenSettingsCommand}" Content="{f:Text show}" />
+        </Grid>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Groups}" IsVisible="{Binding HasGroups}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="databases:GroupChip">
+            <Button Classes="chip" Classes.primary="{Binding IsChosen}" Command="{Binding $parent[ItemsControl].((databases:DatabasePage)DataContext).ChooseGroupCommand}" CommandParameter="{Binding}" Content="{Binding Name}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Classes="card" Padding="4" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl ItemsSource="{Binding Entries}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="entries:EntryItem">
+              <Button Classes="row" Command="{Binding $parent[ItemsControl].((databases:DatabasePage)DataContext).OpenEntryCommand}" CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <Border Classes="badge"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding HasConflict}" />
+                    <TextBlock Classes="soft" Text="{Binding LastUsed}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <TextBlock Classes="soft" Text="{f:Text database.empty}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" Margin="0,48" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

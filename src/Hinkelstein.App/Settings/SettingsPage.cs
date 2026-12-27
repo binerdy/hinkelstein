@@ -1,0 +1,149 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hinkelstein.App.Foundation;
+using Hinkelstein.App.Frame;
+
+namespace Hinkelstein.App.Settings;
+
+public sealed partial class SettingsPage : Page
+{
+    private readonly Workspace workspace;
+
+    public SettingsPage(Workspace workspace)
+    {
+        this.workspace = workspace;
+        var settings = workspace.Settings.Current;
+        this.UserName = workspace.Open.Profile.UserName;
+        this.Theme = this.Themes.First(option => Equals(option.Value, settings.Theme));
+        this.Language = this.Languages.First(option => Equals(option.Value, settings.Language));
+        this.LockTime = this.LockTimes.FirstOrDefault(option => Equals(option.Value, settings.LockAfterMinutes)) ?? this.LockTimes[0];
+        this.AnswersPrograms = settings.AnswersPrograms;
+        this.AnswersSsh = settings.AnswersSsh;
+    }
+
+    public override string Title => Texts.Get("settings.title");
+
+    public string ShortId => Texts.Format("settings.shortId", this.workspace.Open.Profile.ShortId);
+
+    public IReadOnlyList<Option> Themes { get; } = [.. Enum.GetValues<AppTheme>().Select(theme => new Option(Texts.Get($"theme.{theme}"), theme))];
+
+    public IReadOnlyList<Option> Languages { get; } =
+        [new Option(Texts.Get("settings.systemLanguage"), null), .. Texts.Languages.Select(language => new Option(language.Value, language.Key))];
+
+    public IReadOnlyList<Option> LockTimes { get; } = [.. new[] { 1, 2, 5 }.Select(minutes => new Option(Texts.Format("settings.minutes", minutes), minutes))];
+
+    public bool HasShell => this.workspace.Platform.HasShell;
+
+    public bool CanUpdate => this.workspace.Platform.Updater.CanUpdate;
+
+    public string Version => AppVersion.Installed;
+
+    public string BackupFolder => this.workspace.Settings.Current.BackupFolderName ?? Texts.Get("backup.none");
+
+    public bool HasBackupFolder => this.workspace.Settings.Current.BackupFolder is not null;
+
+    [ObservableProperty]
+    public partial string LastBackup { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string UserName { get; set; }
+
+    [ObservableProperty]
+    public partial Option Theme { get; set; }
+
+    [ObservableProperty]
+    public partial Option Language { get; set; }
+
+    [ObservableProperty]
+    public partial Option LockTime { get; set; }
+
+    [ObservableProperty]
+    public partial bool AnswersPrograms { get; set; }
+
+    [ObservableProperty]
+    public partial bool AnswersSsh { get; set; }
+
+    public override void Refresh() => _ = this.ShowLastBackupAsync();
+
+    public override void Leave() => this.SaveUserName();
+
+    [RelayCommand]
+    private void SaveUserName()
+    {
+        if (this.workspace.IsOpen && this.UserName.Trim() != this.workspace.Open.Profile.UserName)
+        {
+            this.workspace.Open.Profile.Rename(this.UserName);
+            this.workspace.Sync?.NoteChange();
+            this.workspace.Activity.Tell(Texts.Get("saved"));
+        }
+    }
+
+    [RelayCommand]
+    private Task ChooseBackupFolderAsync() => this.workspace.Activity.RunAsync("busy.backup", async _ =>
+    {
+        if (await this.workspace.Files.ChooseFolderAsync(Texts.Get("backup.choose")) is var (bookmark, name))
+        {
+            this.workspace.Settings.Change(settings => settings with { BackupFolder = bookmark, BackupFolderName = name });
+            this.OnPropertyChanged(nameof(this.BackupFolder));
+            this.OnPropertyChanged(nameof(this.HasBackupFolder));
+            await this.BackUpAsync(CancellationToken.None);
+        }
+    });
+
+    [RelayCommand]
+    private Task BackUpNowAsync() => this.workspace.Activity.RunAsync("busy.backup", this.BackUpAsync);
+
+    [RelayCommand]
+    private Task UpdateAsync() => this.workspace.Activity.RunAsync("busy.update", async cancellation =>
+    {
+        if (await this.workspace.Platform.Updater.PrepareAsync(cancellation) is not { } version)
+        {
+            this.workspace.Activity.Tell(Texts.Get("update.none"));
+            return;
+        }
+
+        if (await this.workspace.Dialogs.AskAsync(new Question { Title = Texts.Format("update.ready", version), Accept = Texts.Get("update.install") }, cancellation))
+        {
+            this.workspace.Platform.Updater.InstallAndRestart();
+        }
+    });
+
+    partial void OnThemeChanged(Option value) => this.Save(settings => settings with { Theme = (AppTheme)value.Value! });
+
+    partial void OnLanguageChanged(Option value) => this.Save(settings => settings with { Language = (string?)value.Value });
+
+    partial void OnLockTimeChanged(Option value) => this.Save(settings => settings with { LockAfterMinutes = (int)value.Value! });
+
+    partial void OnAnswersProgramsChanged(bool value) => this.Save(settings => settings with { AnswersPrograms = value });
+
+    partial void OnAnswersSshChanged(bool value) => this.Save(settings => settings with { AnswersSsh = value });
+
+    private void Save(Func<AppSettings, AppSettings> change)
+    {
+        if (change(this.workspace.Settings.Current) != this.workspace.Settings.Current)
+        {
+            this.workspace.ChangeSettings(change);
+        }
+    }
+
+    private async Task BackUpAsync(CancellationToken cancellation)
+    {
+        var keeper = await this.workspace.OpenBackupsAsync() ?? throw new IOException(this.BackupFolder);
+        await keeper.BackUpAsync(cancellation);
+        this.workspace.Activity.Tell(Texts.Get("backup.done"));
+        await this.ShowLastBackupAsync();
+    }
+
+    private async Task ShowLastBackupAsync()
+    {
+        try
+        {
+            var last = await this.workspace.OpenBackupsAsync() is { } keeper ? await keeper.LastBackupAsync(CancellationToken.None) : null;
+            this.LastBackup = Texts.Format("backup.last", Texts.Ago(last));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            this.LastBackup = Texts.Get("backup.failed");
+        }
+    }
+}

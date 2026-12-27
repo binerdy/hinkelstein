@@ -1,10 +1,11 @@
 ﻿using System.Text.RegularExpressions;
+using Hinkelstein.Tests.Support;
 
 namespace Hinkelstein.Tests;
 
 public sealed partial class ArchitectureTests
 {
-    private static readonly string Core = Path.Combine(FindRepository(), "src", "Hinkelstein.Core");
+    private static readonly string Core = Path.Combine(Repository.Folder, "src", "Hinkelstein.Core");
 
     [Fact]
     public void The_foundation_knows_nothing_about_the_features_above_it()
@@ -27,15 +28,4 @@ public sealed partial class ArchitectureTests
 
     [GeneratedRegex(@"^using Hinkelstein\.Core\.([\w.]+);", RegexOptions.Multiline)]
     private static partial Regex Usings();
-
-    private static string FindRepository()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "Hinkelstein.slnx")))
-        {
-            folder = folder.Parent!;
-        }
-
-        return folder.FullName;
-    }
 }

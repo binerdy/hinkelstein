@@ -1,0 +1,29 @@
+﻿using Hinkelstein.App.Foundation;
+using Hinkelstein.Core.Passwords;
+
+namespace Hinkelstein.App.Entries;
+
+public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabase)
+{
+    public string Title => this.Entry.Title.Length > 0 ? this.Entry.Title : Texts.Get("entry.untitled");
+
+    public string Initial => this.Title[..1].ToUpper(Texts.Culture);
+
+    public string Detail
+    {
+        get
+        {
+            var about = this.Entry.UserName.Length > 0 ? this.Entry.UserName : Texts.Get($"kind.{this.Entry.Kind}");
+            return this.ShowsDatabase ? $"{this.Database.Name} · {about}" : about;
+        }
+    }
+
+    public string LastUsed => this.Entry.LastUsedAt is null ? string.Empty : Texts.Ago(this.Entry.LastUsedAt);
+
+    public bool HasConflict => this.Entry.Conflicts.Count > 0;
+
+    public bool Matches(string search) =>
+        search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
+            new[] { this.Entry.Title, this.Entry.UserName, this.Entry.Website, this.Entry.Group }
+                .Any(text => text.Contains(word, StringComparison.CurrentCultureIgnoreCase)));
+}

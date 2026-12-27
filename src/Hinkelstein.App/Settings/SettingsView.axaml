@@ -1,0 +1,63 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:settings="using:Hinkelstein.App.Settings"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Settings.SettingsView"
+  x:DataType="settings:SettingsPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <TextBlock Classes="heading" Text="{f:Text settings.profile}" />
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding UserName}" PlaceholderText="{f:Text welcome.userNameHint}" />
+            <Button Grid.Column="1" Command="{Binding SaveUserNameCommand}" Content="{f:Text save}" />
+          </Grid>
+          <TextBlock Classes="soft" Text="{Binding ShortId}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="heading" Text="{f:Text settings.look}" />
+      <Border Classes="card">
+        <StackPanel Classes="form" Spacing="10">
+          <TextBlock Text="{f:Text settings.theme}" Margin="4,0,0,-4" />
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
+          <TextBlock Text="{f:Text settings.language}" />
+          <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="heading" Text="{f:Text backup.title}" />
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="soft" Text="{f:Text backup.help}" />
+          <TextBlock Text="{Binding BackupFolder}" />
+          <TextBlock Classes="soft" Text="{Binding LastBackup}" IsVisible="{Binding HasBackupFolder}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Command="{Binding ChooseBackupFolderCommand}" Content="{f:Text backup.choose}" />
+            <Button Command="{Binding BackUpNowCommand}" Content="{f:Text backup.now}" IsVisible="{Binding HasBackupFolder}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="heading" Text="{f:Text settings.security}" />
+      <Border Classes="card">
+        <StackPanel Classes="form" Spacing="10">
+          <TextBlock Text="{f:Text settings.lockAfter}" Margin="4,0,0,-4" />
+          <ComboBox ItemsSource="{Binding LockTimes}" SelectedItem="{Binding LockTime}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
+          <ToggleSwitch IsChecked="{Binding AnswersPrograms}" Content="{f:Text settings.programs}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
+          <ToggleSwitch IsChecked="{Binding AnswersSsh}" Content="{f:Text settings.ssh}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="heading" Text="{f:Text settings.version}" />
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{Binding Version}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Command="{Binding UpdateCommand}" Content="{f:Text update.check}" IsVisible="{Binding CanUpdate}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

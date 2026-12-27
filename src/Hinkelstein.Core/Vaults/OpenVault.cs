@@ -1,5 +1,4 @@
 ﻿using Hinkelstein.Core.Devices;
-using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Keys;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Sharing;
@@ -34,8 +33,8 @@ public sealed class OpenVault : IDisposable
 
     internal VaultSession Session { get; }
 
-    public Task<Confirmation> ConfirmAsync(ISecurityKey securityKey, CancellationToken cancellation) =>
-        this.Session.ConfirmAsync(securityKey, cancellation);
+    public Task<Confirmation> ConfirmAsync(IVaultOpener opener, CancellationToken cancellation) =>
+        this.Session.ConfirmAsync(opener, cancellation);
 
     // Brings in what a sync delivered while the vault was locked or open.
     public void Refresh()

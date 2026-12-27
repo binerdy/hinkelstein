@@ -1,0 +1,22 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:welcome="using:Hinkelstein.App.Welcome"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Welcome.RecoveryCodeView"
+  x:DataType="welcome:RecoveryCodePage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="520" Margin="20" Spacing="16">
+      <TextBlock Text="{f:Text recovery.help}" />
+      <Border Classes="card" Padding="20">
+        <TextBlock Classes="mono" Text="{Binding Code}" FontSize="20" LineHeight="32" TextAlignment="Center" />
+      </Border>
+      <TextBlock Classes="soft" Text="{f:Text recovery.where}" />
+      <StackPanel Classes="form" Spacing="10">
+        <TextBlock Text="{f:Text recovery.typeEnd}" />
+        <TextBox Classes="mono" Text="{Binding LastCharacters}" MaxLength="8" />
+      </StackPanel>
+      <Button Classes="primary" Command="{Binding FinishCommand}" Content="{f:Text recovery.finish}" HorizontalAlignment="Stretch" IsDefault="True" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

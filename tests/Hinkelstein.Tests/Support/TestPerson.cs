@@ -35,7 +35,7 @@ internal sealed class TestPerson : IDisposable
 
     public static TestPerson WithoutVault(FakeYubiKey yubiKey) => new() { YubiKey = yubiKey };
 
-    public Task<Confirmation> Confirm() => this.Open.ConfirmAsync(this.YubiKey, default);
+    public Task<Confirmation> Confirm() => this.Open.ConfirmAsync(new YubiKeyOpener(this.YubiKey), default);
 
     public async Task Reopen()
     {
@@ -65,12 +65,5 @@ internal sealed class TestPerson : IDisposable
         {
             Directory.Delete(this.folder, recursive: true);
         }
-    }
-
-    private sealed class NoProtection : IDeviceProtection
-    {
-        public ReadOnlyMemory<byte> Protect(ReadOnlySpan<byte> plaintext) => plaintext.ToArray();
-
-        public ReadOnlyMemory<byte> Unprotect(ReadOnlySpan<byte> ciphertext) => ciphertext.ToArray();
     }
 }

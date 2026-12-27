@@ -1,6 +1,6 @@
 ﻿namespace Hinkelstein.Core.Vaults;
 
-// Destructive actions demand one of these, and only a touched YubiKey creates one. The compiler enforces the rule.
+// Destructive actions demand one of these. Only a YubiKey creates one, or the recovery code once all YubiKeys are lost.
 public sealed class Confirmation
 {
     private int uses;

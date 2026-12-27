@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Shell.Ssh;
+using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
 
 namespace Hinkelstein.Tests;
@@ -61,12 +62,10 @@ public sealed class SshTests
 
     private sealed class AlwaysYes(TestPerson person) : ISshApproval
     {
-        public Task<IReadOnlyList<SshIdentity>> OpenAsync(CancellationToken cancellation) => Task.FromResult(SshIdentity.AllIn(person.Open));
-
-        public Task NoteUseAsync(SshIdentity identity, CancellationToken cancellation)
+        public async Task<bool> OpenAsync(Func<OpenVault, Task> conversation, CancellationToken cancellation)
         {
-            person.Open.Databases.Find(identity.Database)!.NoteUse(identity.Entry, UseKind.UsedToSign);
-            return Task.CompletedTask;
+            await conversation(person.Open);
+            return true;
         }
     }
 }

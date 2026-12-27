@@ -1,0 +1,89 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  xmlns:passwords="using:Hinkelstein.Core.Passwords"
+  x:Class="Hinkelstein.App.Entries.EntryView"
+  x:DataType="entries:EntryPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="warning" IsVisible="{Binding HasConflicts}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{f:Text conflict.help}" />
+          <ItemsControl ItemsSource="{Binding Conflicts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="entries:ConflictRow">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
+                  <StackPanel>
+                    <TextBlock Classes="soft" Text="{Binding Description}" />
+                    <TextBlock Classes="mono" Text="{Binding Value}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Command="{Binding $parent[ItemsControl].((entries:EntryPage)DataContext).KeepCommand}" CommandParameter="{Binding}" Content="{f:Text conflict.keep}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="16,8">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Fields}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="entries:FieldRow">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,8">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="soft" Text="{Binding Label}" />
+                    <SelectableTextBlock Classes.mono="{Binding IsSecret}" Text="{Binding Shown}" MaxLines="12" FontSize="16" />
+                  </StackPanel>
+                  <Button Classes="round" Command="{Binding RevealCommand}" Grid.Column="1" IsVisible="{Binding IsSecret}" ToolTip.Tip="{f:Text entry.reveal}" AutomationProperties.Name="{f:Text entry.reveal}"><Path Classes="icon soft" Data="{StaticResource IconEye}" /></Button>
+                  <Button Classes="round" Command="{Binding CopyCommand}" Grid.Column="2" ToolTip.Tip="{f:Text entry.copy}" AutomationProperties.Name="{f:Text entry.copy}"><Path Classes="icon soft" Data="{StaticResource IconCopy}" /></Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="soft" Text="{f:Text entry.useOnlyHelp}" IsVisible="{Binding IsUseOnly}" Margin="0,8" />
+          <Button Classes="quiet" Command="{Binding CopySshKeyCommand}" Content="{f:Text entry.copySsh}" IsVisible="{Binding HasSshKey}" HorizontalAlignment="Left" Padding="0" />
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <Button Command="{Binding EditCommand}" Content="{f:Text edit}" HorizontalAlignment="Stretch" />
+        <Button Grid.Column="1" Classes="danger" Command="{Binding DeleteCommand}" Content="{f:Text delete}" HorizontalAlignment="Stretch" />
+      </Grid>
+
+      <TextBlock Classes="heading" Text="{f:Text attachment.title}" />
+      <Border Classes="card" Padding="16,8">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Attachments}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="passwords:Attachment">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  <Button Classes="round" Command="{Binding $parent[ItemsControl].((entries:EntryPage)DataContext).SaveAttachmentCommand}" Grid.Column="1" CommandParameter="{Binding}" ToolTip.Tip="{f:Text save}" AutomationProperties.Name="{f:Text save}"><Path Classes="icon soft" Data="{StaticResource IconImport}" /></Button>
+                  <Button Classes="round" Command="{Binding $parent[ItemsControl].((entries:EntryPage)DataContext).DeleteAttachmentCommand}" Grid.Column="2" CommandParameter="{Binding}" ToolTip.Tip="{f:Text delete}" AutomationProperties.Name="{f:Text delete}"><Path Classes="icon soft" Data="{StaticResource IconDelete}" /></Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="quiet" Command="{Binding AttachCommand}" Content="{f:Text attachment.add}" HorizontalAlignment="Left" Padding="0" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="heading" Text="{f:Text history.title}" />
+      <Border Classes="card">
+        <ItemsControl ItemsSource="{Binding History}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="entries:HistoryLine">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,5">
+                <TextBlock Text="{Binding Text}" FontSize="14" />
+                <TextBlock Grid.Column="1" Classes="soft" Text="{Binding When}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

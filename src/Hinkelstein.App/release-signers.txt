@@ -1,0 +1,1 @@
+# Public keys that may sign releases. Written by tools/create-signing-key.ps1, one signer per line.

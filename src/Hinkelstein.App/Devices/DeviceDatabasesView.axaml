@@ -1,0 +1,25 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:devices="using:Hinkelstein.App.Devices"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Devices.DeviceDatabasesView"
+  x:DataType="devices:DeviceDatabasesPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <CheckBox IsChecked="{Binding GetsEverything}" Content="{f:Text device.everything}" />
+          <ItemsControl ItemsSource="{Binding Databases}" IsVisible="{Binding !GetsEverything}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="devices:DatabaseOption">
+                <CheckBox IsChecked="{Binding IsChosen}" Content="{Binding Name}" Margin="24,0,0,0" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Button Classes="primary" Command="{Binding SaveCommand}" Content="{f:Text save}" HorizontalAlignment="Stretch" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

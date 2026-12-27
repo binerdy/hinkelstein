@@ -1,0 +1,24 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:welcome="using:Hinkelstein.App.Welcome"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Welcome.WelcomeView"
+  x:DataType="welcome:WelcomePage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="400" Margin="24,48" Spacing="16" VerticalAlignment="Center">
+      <Path Classes="icon accent" Data="{StaticResource IconStone}" Width="72" Height="72" Stretch="Uniform" />
+      <TextBlock Classes="title" Text="{f:Text welcome.title}" HorizontalAlignment="Center" TextAlignment="Center" />
+      <TextBlock Classes="soft" Text="{f:Text welcome.text}" TextAlignment="Center" />
+      <StackPanel Classes="form" Spacing="10">
+        <TextBlock Text="{f:Text welcome.userName}" />
+        <TextBox Text="{Binding UserName}" PlaceholderText="{f:Text welcome.userNameHint}" />
+        <TextBlock Text="{f:Text welcome.deviceName}" />
+        <TextBox Text="{Binding DeviceName}" />
+      </StackPanel>
+      <Button Classes="primary" Command="{Binding CreateCommand}" Content="{f:Text welcome.create}" HorizontalAlignment="Stretch" IsDefault="True" />
+      <Button Command="{Binding JoinCommand}" Content="{f:Text welcome.join}" HorizontalAlignment="Stretch" />
+      <Button Classes="quiet" Command="{Binding RestoreCommand}" Content="{f:Text welcome.restore}" HorizontalAlignment="Stretch" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

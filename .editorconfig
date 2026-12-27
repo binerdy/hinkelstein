@@ -96,6 +96,21 @@ indent_size = 2
 [*.g.cs]
 generated_code = true
 
+[src/Hinkelstein.App/**.cs]
+# Views bind to instance members only.
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.S2325.severity = none
+# These names are the plainest ones, and only Visual Basic and Avalonia namespaces share them.
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1724.severity = none
+
+[src/Hinkelstein.Desktop/Windows/**.cs]
+# These types mirror the C headers of Windows.
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1720.severity = none
+dotnet_diagnostic.CA1815.severity = none
+dotnet_diagnostic.S6640.severity = none
+
 [tests/**.cs]
 # Test names are sentences, and the test owns what it creates.
 dotnet_diagnostic.CA1707.severity = none

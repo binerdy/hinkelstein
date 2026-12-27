@@ -46,40 +46,42 @@ internal sealed class WindowsSecurityKey(Func<nint> window) : ISecurityKey
         var yes = 1;
         using var excluded = new NativeCredentialList(alreadyEnrolled);
         fixed (char* rpId = RelyingParty.Id, rpName = RelyingParty.Name, name = userName, type = WebAuthn.PublicKey, hash = WebAuthn.Sha256, hmacSecret = "hmac-secret")
-        fixed (byte* userIdPointer = userId, json = clientJson)
         {
-            var rp = new WebAuthn.RpEntity { Version = 1, Id = rpId, Name = rpName };
-            var user = new WebAuthn.UserEntity { Version = 1, IdLength = (uint)userId.Length, Id = userIdPointer, Name = name, DisplayName = name };
-            var clientData = new WebAuthn.ClientData { Version = 1, JsonLength = (uint)clientJson.Length, Json = json, HashAlgorithm = hash };
-            var algorithms = stackalloc WebAuthn.CoseParameter[]
+            fixed (byte* userIdPointer = userId, json = clientJson)
             {
-                new() { Version = 1, CredentialType = type, Algorithm = EdDsa },
-                new() { Version = 1, CredentialType = type, Algorithm = Es256 },
-            };
-            var parameters = new WebAuthn.CoseParameters { Count = 2, Items = algorithms };
-            var extension = new WebAuthn.Extension { Identifier = hmacSecret, Length = sizeof(int), Value = &yes };
-            var excludedList = excluded.List;
-            var options = new WebAuthn.MakeCredentialOptions
-            {
-                Version = 4,
-                TimeoutMilliseconds = TimeoutMilliseconds,
-                Extensions = new WebAuthn.Extensions { Count = 1, Items = &extension },
-                Attachment = WebAuthn.CrossPlatform,
-                UserVerification = WebAuthn.UserVerificationRequired,
-                Attestation = WebAuthn.NoAttestation,
-                CancellationId = &cancellationId,
-                ExcludeCredentialList = &excludedList,
-            };
+                var rp = new WebAuthn.RpEntity { Version = 1, Id = rpId, Name = rpName };
+                var user = new WebAuthn.UserEntity { Version = 1, IdLength = (uint)userId.Length, Id = userIdPointer, Name = name, DisplayName = name };
+                var clientData = new WebAuthn.ClientData { Version = 1, JsonLength = (uint)clientJson.Length, Json = json, HashAlgorithm = hash };
+                var algorithms = stackalloc WebAuthn.CoseParameter[]
+                {
+                    new() { Version = 1, CredentialType = type, Algorithm = EdDsa },
+                    new() { Version = 1, CredentialType = type, Algorithm = Es256 },
+                };
+                var parameters = new WebAuthn.CoseParameters { Count = 2, Items = algorithms };
+                var extension = new WebAuthn.Extension { Identifier = hmacSecret, Length = sizeof(int), Value = &yes };
+                var excludedList = excluded.List;
+                var options = new WebAuthn.MakeCredentialOptions
+                {
+                    Version = 4,
+                    TimeoutMilliseconds = TimeoutMilliseconds,
+                    Extensions = new WebAuthn.Extensions { Count = 1, Items = &extension },
+                    Attachment = WebAuthn.CrossPlatform,
+                    UserVerification = WebAuthn.UserVerificationRequired,
+                    Attestation = WebAuthn.NoAttestation,
+                    CancellationId = &cancellationId,
+                    ExcludeCredentialList = &excludedList,
+                };
 
-            WebAuthn.CredentialAttestation* attestation = null;
-            Check(WebAuthn.WebAuthNAuthenticatorMakeCredential(owner, &rp, &user, &parameters, &clientData, &options, &attestation));
-            try
-            {
-                return new ReadOnlySpan<byte>(attestation->CredentialId, (int)attestation->CredentialIdLength).ToArray();
-            }
-            finally
-            {
-                WebAuthn.WebAuthNFreeCredentialAttestation(attestation);
+                WebAuthn.CredentialAttestation* attestation = null;
+                Check(WebAuthn.WebAuthNAuthenticatorMakeCredential(owner, &rp, &user, &parameters, &clientData, &options, &attestation));
+                try
+                {
+                    return new ReadOnlySpan<byte>(attestation->CredentialId, (int)attestation->CredentialIdLength).ToArray();
+                }
+                finally
+                {
+                    WebAuthn.WebAuthNFreeCredentialAttestation(attestation);
+                }
             }
         }
     }
@@ -90,40 +92,42 @@ internal sealed class WindowsSecurityKey(Func<nint> window) : ISecurityKey
         var clientJson = ClientJson("webauthn.get");
         using var allowed = new NativeCredentialList(credentials);
         fixed (char* hash = WebAuthn.Sha256)
-        fixed (byte* json = clientJson, saltPointer = salt.Span)
         {
-            var clientData = new WebAuthn.ClientData { Version = 1, JsonLength = (uint)clientJson.Length, Json = json, HashAlgorithm = hash };
-            var globalSalt = new WebAuthn.HmacSecretSalt { FirstLength = (uint)salt.Length, First = saltPointer };
-            var salts = new WebAuthn.HmacSecretSaltValues { GlobalSalt = &globalSalt };
-            var allowedList = allowed.List;
-            var options = new WebAuthn.GetAssertionOptions
+            fixed (byte* json = clientJson, saltPointer = salt.Span)
             {
-                Version = 6,
-                TimeoutMilliseconds = TimeoutMilliseconds,
-                Attachment = WebAuthn.CrossPlatform,
-                UserVerification = WebAuthn.UserVerificationRequired,
-                Flags = WebAuthn.RawHmacSecretSalts,
-                CancellationId = &cancellationId,
-                AllowCredentialList = &allowedList,
-                HmacSecretSaltValues = &salts,
-            };
-
-            WebAuthn.Assertion* assertion = null;
-            Check(WebAuthn.WebAuthNAuthenticatorGetAssertion(owner, RelyingParty.Id, &clientData, &options, &assertion));
-            try
-            {
-                if (assertion->Version < 3 || assertion->HmacSecret is null || assertion->HmacSecret->FirstLength == 0)
+                var clientData = new WebAuthn.ClientData { Version = 1, JsonLength = (uint)clientJson.Length, Json = json, HashAlgorithm = hash };
+                var globalSalt = new WebAuthn.HmacSecretSalt { FirstLength = (uint)salt.Length, First = saltPointer };
+                var salts = new WebAuthn.HmacSecretSaltValues { GlobalSalt = &globalSalt };
+                var allowedList = allowed.List;
+                var options = new WebAuthn.GetAssertionOptions
                 {
-                    throw new SecurityKeyException(SecurityKeyProblem.NotSupported);
-                }
+                    Version = 6,
+                    TimeoutMilliseconds = TimeoutMilliseconds,
+                    Attachment = WebAuthn.CrossPlatform,
+                    UserVerification = WebAuthn.UserVerificationRequired,
+                    Flags = WebAuthn.RawHmacSecretSalts,
+                    CancellationId = &cancellationId,
+                    AllowCredentialList = &allowedList,
+                    HmacSecretSaltValues = &salts,
+                };
 
-                return new SecurityKeySecret(
-                    new ReadOnlySpan<byte>(assertion->Credential.Id, (int)assertion->Credential.IdLength).ToArray(),
-                    SecretBytes.TakeOver(new Span<byte>(assertion->HmacSecret->First, (int)assertion->HmacSecret->FirstLength)));
-            }
-            finally
-            {
-                WebAuthn.WebAuthNFreeAssertion(assertion);
+                WebAuthn.Assertion* assertion = null;
+                Check(WebAuthn.WebAuthNAuthenticatorGetAssertion(owner, RelyingParty.Id, &clientData, &options, &assertion));
+                try
+                {
+                    if (assertion->Version < 3 || assertion->HmacSecret is null || assertion->HmacSecret->FirstLength == 0)
+                    {
+                        throw new SecurityKeyException(SecurityKeyProblem.NotSupported);
+                    }
+
+                    return new SecurityKeySecret(
+                        new ReadOnlySpan<byte>(assertion->Credential.Id, (int)assertion->Credential.IdLength).ToArray(),
+                        SecretBytes.TakeOver(new Span<byte>(assertion->HmacSecret->First, (int)assertion->HmacSecret->FirstLength)));
+                }
+                finally
+                {
+                    WebAuthn.WebAuthNFreeAssertion(assertion);
+                }
             }
         }
     }

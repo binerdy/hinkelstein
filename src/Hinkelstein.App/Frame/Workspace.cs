@@ -1,0 +1,266 @@
+﻿using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Hinkelstein.App.Databases;
+using Hinkelstein.App.Foundation;
+using Hinkelstein.App.Settings;
+using Hinkelstein.App.Unlocking;
+using Hinkelstein.App.Welcome;
+using Hinkelstein.Core.Backups;
+using Hinkelstein.Core.Foundation.SecurityKeys;
+using Hinkelstein.Core.Syncing;
+using Hinkelstein.Core.Vaults;
+
+namespace Hinkelstein.App.Frame;
+
+// What all pages share: the vault, whether it is open, and the ways to talk to the user.
+public sealed class Workspace : ObservableObject, IAsyncDisposable
+{
+    private static readonly TimeSpan BackupCheckInterval = TimeSpan.FromMinutes(15);
+
+    private readonly IdleLock idleLock;
+    private readonly DispatcherTimer backupTimer;
+    private bool isOpenedByRecoveryCode;
+    private bool isClosed;
+
+    public Workspace(IPlatform platform, Files files, SecretClipboard clipboard)
+    {
+        this.Platform = platform;
+        this.Files = files;
+        this.Clipboard = clipboard;
+        this.Settings = new SettingsFile(platform.DataFolder);
+        this.Place = new VaultPlace(Path.Combine(platform.DataFolder, "vault"), platform.Protection, TimeProvider.System);
+        this.SecurityKey = platform.CreateSecurityKey(this.Dialogs);
+        this.idleLock = new IdleLock(() => TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes), this.LockWhenUnattended);
+        this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
+        platform.Left += (_, _) => this.LockWhenUnattended();
+    }
+
+    public event EventHandler? VaultChanged;
+
+    public event EventHandler? SettingsChanged;
+
+    public IPlatform Platform { get; }
+
+    public Files Files { get; }
+
+    public SecretClipboard Clipboard { get; }
+
+    public SettingsFile Settings { get; }
+
+    public VaultPlace Place { get; }
+
+    public Navigator Navigator { get; } = new();
+
+    public Dialogs Dialogs { get; } = new();
+
+    public Activity Activity { get; } = new();
+
+    public VaultDoor? Door { get; private set; }
+
+    public SyncHub? Sync { get; private set; }
+
+    public OpenVault Open => this.Door?.Open ?? throw new InvalidOperationException("The vault is locked.");
+
+    public bool IsOpen => this.Door?.Open is not null;
+
+    public string LastBackupProblem { get; private set; } = string.Empty;
+
+    internal ISecurityKey SecurityKey { get; }
+
+    public void Start()
+    {
+        if (!Vault.ExistsIn(this.Place))
+        {
+            this.Navigator.Start(new WelcomePage(this));
+            return;
+        }
+
+        this.Use(Vault.Load(this.Place));
+        this.Navigator.Start(new LockedPage(this));
+    }
+
+    // From here on the vault syncs and backs itself up, also while it is locked.
+    public void Use(Vault vault)
+    {
+        this.Door = new VaultDoor(vault, this.SecurityKey);
+        this.OnPropertyChanged(nameof(this.Door));
+        this.backupTimer.Start();
+        try
+        {
+            this.Sync = new SyncHub(vault, AppVersion.Installed);
+            this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
+            this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
+            this.Sync.Start();
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            this.Activity.Warn(Texts.Get("problem.sync"));
+        }
+    }
+
+    public async Task UnlockAsync()
+    {
+        if (await this.Activity.TouchAsync(async cancellation => await this.Door!.UnlockAsync(cancellation)))
+        {
+            this.Enter(isByRecoveryCode: false);
+        }
+    }
+
+    public async Task UnlockAsync(string recoveryCode)
+    {
+        var isDone = await this.Activity.RunAsync("busy.open", async cancellation =>
+            this.Door!.Enter(await this.Door.Vault.UnlockAsync(new RecoveryCodeOpener(recoveryCode), cancellation)));
+        if (isDone)
+        {
+            this.Enter(isByRecoveryCode: true);
+        }
+    }
+
+    public void Enter(bool isByRecoveryCode)
+    {
+        this.isOpenedByRecoveryCode = isByRecoveryCode;
+        this.idleLock.NoteActivity();
+        this.OnPropertyChanged(nameof(this.IsOpen));
+        this.Navigator.Start(new OverviewPage(this));
+        _ = this.BackUpIfDueAsync();
+    }
+
+    public void Lock()
+    {
+        if (!this.IsOpen)
+        {
+            return;
+        }
+
+        this.Dialogs.CloseAll();
+        this.Door!.Lock();
+        this.OnPropertyChanged(nameof(this.IsOpen));
+        this.Navigator.Start(new LockedPage(this));
+    }
+
+    public void ChangeSettings(Func<AppSettings, AppSettings> change)
+    {
+        this.Settings.Change(change);
+        this.SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void NoteActivity() => this.idleLock.NoteActivity();
+
+    // Every change goes through here, so linked devices hear about it at once.
+    public void Change(Action<OpenVault> change)
+    {
+        change(this.Open);
+        this.Sync?.NoteChange();
+        this.Navigator.Current?.Refresh();
+        this.VaultChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task<bool> AskAsync(Question question) => this.Dialogs.AskAsync(question, CancellationToken.None);
+
+    // First the question, then the YubiKey, then the deed.
+    public async Task<bool> ConfirmAsync(Question question, Func<Confirmation, CancellationToken, Task> action)
+    {
+        if (!await this.AskAsync(question) || await this.ChooseOpenerAsync() is not { } opener)
+        {
+            return false;
+        }
+
+        var isDone = await this.Activity.TouchAsync(async cancellation =>
+            await action(await this.Open.ConfirmAsync(opener, cancellation), cancellation));
+        if (isDone && this.IsOpen)
+        {
+            this.Change(_ => { });
+        }
+
+        return isDone;
+    }
+
+    public Task<bool> ConfirmAsync(Question question, Action<Confirmation> action) =>
+        this.ConfirmAsync(question, (confirmation, _) =>
+        {
+            action(confirmation);
+            return Task.CompletedTask;
+        });
+
+    public void TrustYubiKeyAgain() => this.isOpenedByRecoveryCode = false;
+
+    public async Task BackUpIfDueAsync()
+    {
+        if (this.Settings.Current.BackupFolder is null || this.Door is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var keeper = await this.OpenBackupsAsync() ?? throw new IOException(this.Settings.Current.BackupFolderName);
+            await keeper.BackUpIfDueAsync(CancellationToken.None);
+            this.LastBackupProblem = string.Empty;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BackupDamagedException)
+        {
+            this.LastBackupProblem = Texts.Get("backup.failed");
+            this.Activity.Warn(this.LastBackupProblem);
+        }
+    }
+
+    public async Task<BackupKeeper?> OpenBackupsAsync() =>
+        this.Settings.Current.BackupFolder is { } bookmark && await this.Files.OpenFolderAsync(bookmark) is { } folder
+            ? new BackupKeeper(this.Door!.Vault, folder)
+            : null;
+
+    public async ValueTask DisposeAsync()
+    {
+        this.isClosed = true;
+        this.idleLock.Dispose();
+        this.backupTimer.Stop();
+        this.Door?.Dispose();
+        if (this.Sync is not null)
+        {
+            await this.Sync.DisposeAsync();
+        }
+    }
+
+    // Whoever has lost every YubiKey has only the recovery code to confirm with.
+    private async Task<IVaultOpener?> ChooseOpenerAsync()
+    {
+        if (!this.isOpenedByRecoveryCode)
+        {
+            return new YubiKeyOpener(this.SecurityKey);
+        }
+
+        var question = new Question { Title = Texts.Get("recovery.confirm"), InputLabel = Texts.Get("recovery.code") };
+        return await this.AskAsync(question) ? new RecoveryCodeOpener(question.Input) : null;
+    }
+
+    private void Receive(bool hasNews)
+    {
+        if (this.isClosed)
+        {
+            return;
+        }
+
+        if (hasNews && this.IsOpen)
+        {
+            if (this.Open.IsOutdated)
+            {
+                this.Lock();
+                this.Activity.Tell(Texts.Get("locked.keysChanged"));
+                return;
+            }
+
+            this.Open.Refresh();
+            this.VaultChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        this.Navigator.Current?.Refresh();
+    }
+
+    private void LockWhenUnattended()
+    {
+        if (!this.Files.IsPicking && !this.Activity.IsBusy)
+        {
+            this.Lock();
+        }
+    }
+}

@@ -11,11 +11,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Hinkelstein.App\Hinkelstein.App.csproj" />
     <ProjectReference Include="..\..\src\Hinkelstein.Core\Hinkelstein.Core.csproj" />
   </ItemGroup>
 

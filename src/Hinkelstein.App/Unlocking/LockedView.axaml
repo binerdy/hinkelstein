@@ -1,0 +1,20 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:unlocking="using:Hinkelstein.App.Unlocking"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Unlocking.LockedView"
+  x:DataType="unlocking:LockedPage">
+  <Grid RowDefinitions="*,Auto">
+    <StackPanel MaxWidth="360" Margin="24" Spacing="20" VerticalAlignment="Center">
+      <Path Classes="icon accent" Data="{StaticResource IconStone}" Width="96" Height="96" Stretch="Uniform" />
+      <TextBlock Classes="title" Text="Hinkelstein" HorizontalAlignment="Center" />
+      <Button Classes="primary" Command="{Binding UnlockCommand}" Content="{f:Text locked.unlock}" HorizontalAlignment="Stretch" MinHeight="52" IsDefault="True" />
+      <Button Classes="quiet" Command="{Binding RecoverCommand}" Content="{f:Text locked.recover}" HorizontalAlignment="Center" />
+    </StackPanel>
+    <StackPanel Grid.Row="1" Margin="24,0,24,16" Spacing="2">
+      <TextBlock Classes="soft" Text="{Binding DeviceName}" HorizontalAlignment="Center" />
+      <TextBlock Classes="soft" Text="{Binding Online}" HorizontalAlignment="Center" TextAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</UserControl>
