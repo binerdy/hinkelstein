@@ -1,0 +1,48 @@
+name: Pack
+description: Tests, publishes and packs Hinkelstein for the system of the runner.
+
+inputs:
+  tag:
+    description: Version shown to people, such as 2026-12-27.17
+    required: true
+  package:
+    description: Semantic version of the package
+    required: true
+  runtime:
+    description: Runtime identifier of the package
+    required: true
+  channel:
+    description: Name of the Velopack channel the app looks for
+    required: true
+  exe:
+    description: Name of the program inside the package
+    required: true
+  icon:
+    description: Path of the icon
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+
+    - name: Test
+      shell: bash
+      run: |
+        dotnet build Hinkelstein.slnx -c Release
+        dotnet test --solution Hinkelstein.slnx -c Release --no-build
+
+    - name: Publish
+      shell: bash
+      run: |
+        for project in Desktop Cli; do
+          dotnet publish "src/Hinkelstein.$project/Hinkelstein.$project.csproj" -c Release -r ${{ inputs.runtime }} --self-contained -p:Version=${{ inputs.package }} -p:InformationalVersion=${{ inputs.tag }} -o publish
+        done
+
+    - name: Pack
+      shell: bash
+      run: |
+        dotnet tool install -g vpk --version 1.2.161
+        vpk pack --packId Hinkelstein --packTitle Hinkelstein --packAuthors binerdy --packVersion ${{ inputs.package }} --packDir publish --mainExe ${{ inputs.exe }} --icon ${{ inputs.icon }} --runtime ${{ inputs.runtime }} --channel ${{ inputs.channel }} --delta None --outputDir releases

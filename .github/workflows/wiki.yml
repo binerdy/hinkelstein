@@ -1,0 +1,33 @@
+name: Wiki
+
+on:
+  push:
+    branches: [develop]
+    paths: [wiki/**, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish the pages
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.wiki.git" ../published
+          rsync --archive --delete --exclude .git wiki/ ../published/
+          name="$(git log -1 --format=%an)"
+          email="$(git log -1 --format=%ae)"
+          cd ../published
+          git add --all
+          git diff --cached --quiet || git -c user.name="$name" -c user.email="$email" commit --message "Update the wiki from ${GITHUB_SHA::7}"
+          git push
