@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
+using Hinkelstein.Core.Filling;
 using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.App.Entries;
@@ -45,7 +46,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
 
         this.Fields = [.. this.DescribeFields(entry)];
         this.Attachments = database.AttachmentsOf(id);
-        this.Conflicts = [.. entry.Conflicts.SelectMany(conflict => conflict.Versions.Select(version => new ConflictRow(conflict.Field, version, database.NameOf(version.Author))))];
+        this.Conflicts = [.. entry.Conflicts.SelectMany(conflict => conflict.Versions.Select(version => new ConflictRow(conflict.Field, version, database.NameOf(version.Author), entry.UseOnly)))];
         this.ShowHistory();
         this.OnPropertyChanged(nameof(this.Title));
         this.OnPropertyChanged(nameof(this.Group));
@@ -109,7 +110,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
         [
             ("userName", entry.UserName, false),
             ("password", entry.Password, true),
-            ("website", entry.Website, false),
+            ("website", WebAddress.Shorten(entry.Website), false),
             ("publicKey", entry.PublicKey, false),
             ("privateKey", entry.PrivateKey, true),
             ("certificate", entry.Certificate, false),

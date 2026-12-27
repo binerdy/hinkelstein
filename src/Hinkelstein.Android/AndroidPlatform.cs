@@ -50,6 +50,12 @@ internal sealed class AndroidPlatform : IPlatform
 
     public Task<string?> ScanCodeAsync(CancellationToken cancellation) => this.camera.ScanAsync(cancellation);
 
+    public bool CopySecret(string secret, TimeSpan lifetime)
+    {
+        SecretClip.Copy(this.application, secret, lifetime);
+        return true;
+    }
+
     public void BringToFront()
     {
     }

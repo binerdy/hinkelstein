@@ -13,6 +13,11 @@ public static class ShellDesk
     public static async Task<ShellAnswer> AnswerAsync(
         ShellRequest request, OpenVault vault, Func<IReadOnlyList<FoundLogin>, Task<FoundLogin?>> choose, TimeProvider time)
     {
+        if (!RequestLimits.Allow(request))
+        {
+            return ShellAnswer.Failed(ShellProblem.Unreadable);
+        }
+
         try
         {
             return request switch

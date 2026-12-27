@@ -3,7 +3,9 @@ using Android.Service.Autofill;
 using Android.Views;
 using Android.Views.Autofill;
 using Avalonia.Android;
+using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Requests;
+using Hinkelstein.Core.Filling;
 
 namespace Hinkelstein.Android.Filling;
 
@@ -45,7 +47,7 @@ internal sealed class FillActivity : AvaloniaActivity
             return;
         }
 
-        this.Content = FillView.For(workspace);
+        this.Content = FillView.For(workspace, this.Intent?.GetStringExtra(AddressKey) is { } address ? Texts.Format("fill.for", WebAddress.HostOf(address)) : string.Empty);
         this.BackRequested += (_, back) =>
         {
             back.Handled = true;

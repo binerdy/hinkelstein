@@ -15,7 +15,7 @@ public sealed class ImportTests
         var file = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
         Assert.True(Importer.NeedsPassword(file));
 
-        var result = Importer.Read(file, "test-password");
+        var result = Importer.Read(file, "test-password", CancellationToken.None);
 
         Assert.Equal(["Mail", "Wifi"], result.Entries.Select(entry => entry.Draft.Title));
         var mail = result.Entries[0].Draft;
@@ -24,7 +24,7 @@ public sealed class ImportTests
         Assert.Equal(("magic&potion<1>", "PIN: 4711", "Village"), (wifi.Draft.Password, wifi.Draft.Notes, wifi.Draft.Group));
         Assert.Equal("granite", Encoding.UTF8.GetString(Assert.Single(wifi.Files).Content.Span));
         Assert.Equal(new SkippedItem("Wifi", SkipReason.OneTimeCode), Assert.Single(result.Skipped));
-        Assert.Equal(ImportProblem.WrongPassword, Assert.Throws<ImportException>(() => Importer.Read(file, "wrong")).Problem);
+        Assert.Equal(ImportProblem.WrongPassword, Assert.Throws<ImportException>(() => Importer.Read(file, "wrong", CancellationToken.None)).Problem);
     }
 
     [Fact]
@@ -67,5 +67,38 @@ public sealed class ImportTests
     public void Unusable_files_say_why(string content, ImportProblem problem) =>
         Assert.Equal(problem, Assert.Throws<ImportException>(() => Read(content)).Problem);
 
-    private static ImportResult Read(string content) => Importer.Read(Encoding.UTF8.GetBytes(content), string.Empty);
+    [Fact]
+    public async Task A_hostile_KeePass_file_cannot_keep_the_computer_busy()
+    {
+        var file = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "keepass-3-aes.kdbx"), TestContext.Current.CancellationToken);
+        byte[] rounds = [6, 8, 0];
+        file.AsSpan(file.AsSpan().IndexOf(rounds) + rounds.Length, 8).Fill(0x7F);
+
+        var problem = Assert.Throws<ImportException>(() => Importer.Read(file, "test-password", CancellationToken.None));
+
+        Assert.Contains("too long", problem.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("url,username,password\n\"open")]
+    [InlineData("url,username,password\na,b,\"")]
+    [InlineData("{\"items\":[{\"type\":1,\"login\":7}]}")]
+    [InlineData("{\"items\":{\"a\":1}}")]
+    [InlineData("{\"items\":[1,null]}")]
+    public void Broken_files_never_crash_the_app(string content)
+    {
+        var problem = Record.Exception(() => Read(content));
+
+        Assert.True(problem is null or ImportException, problem?.ToString());
+    }
+
+    [Fact]
+    public void A_large_export_is_read_quickly()
+    {
+        var rows = string.Concat(Enumerable.Repeat("https://a.example,obelix,\"p,\"\"w\"\"\"\n", 100_000));
+
+        Assert.Equal(100_000, Read($"url,username,password\n{rows}").Entries.Count);
+    }
+
+    private static ImportResult Read(string content) => Importer.Read(Encoding.UTF8.GetBytes(content), string.Empty, CancellationToken.None);
 }

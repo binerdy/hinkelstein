@@ -1,11 +1,30 @@
-﻿using Hinkelstein.App.Foundation;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hinkelstein.App.Foundation;
 using Hinkelstein.Core.Foundation.Records;
 
 namespace Hinkelstein.App.Entries;
 
-public sealed record ConflictRow(string Field, FieldVersion Version, string Who)
+public sealed partial class ConflictRow(string name, FieldVersion version, string who, bool isUseOnly) : ObservableObject
 {
-    public string Description => Texts.Format("conflict.version", Texts.Get($"field.{this.Field}"), this.Who, Texts.Ago(this.Version.Stamp.Time));
+    private const string Hidden = "••••••••••••";
 
-    public string Value => this.Version.Value ?? string.Empty;
+    public string Field => name;
+
+    public FieldVersion Version => version;
+
+    public string Description => Texts.Format("conflict.version", Texts.Get($"field.{name}"), who, Texts.Ago(version.Stamp.Time));
+
+    public bool CanReveal => this.IsSecret && !isUseOnly;
+
+    public string Value => this.IsSecret && !this.IsRevealed ? Hidden : version.Value ?? string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Value))]
+    public partial bool IsRevealed { get; private set; }
+
+    private bool IsSecret => name is "password" or "privateKey";
+
+    [RelayCommand]
+    private void Reveal() => this.IsRevealed = this.CanReveal && !this.IsRevealed;
 }

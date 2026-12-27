@@ -13,6 +13,9 @@
         <Button Classes="round" Command="{Binding ImportCommand}" Grid.Column="1" ToolTip.Tip="{f:Text overview.import}" AutomationProperties.Name="{f:Text overview.import}"><Path Classes="icon soft" Data="{StaticResource IconImport}" /></Button>
         <Button Classes="round" Command="{Binding AddCommand}" Grid.Column="2" ToolTip.Tip="{f:Text overview.add}" AutomationProperties.Name="{f:Text overview.add}"><Path Classes="icon accent" Data="{StaticResource IconAdd}" /></Button>
       </Grid>
+      <Border Classes="warning" IsVisible="{Binding HasDamage}">
+        <TextBlock Text="{Binding Damage}" />
+      </Border>
       <Border Classes="warning" IsVisible="{Binding HasTooFewKeys}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <TextBlock Text="{f:Text keys.tooFew}" VerticalAlignment="Center" />

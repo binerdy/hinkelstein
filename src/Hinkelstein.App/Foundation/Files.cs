@@ -22,8 +22,17 @@ public sealed class Files(Func<IStorageProvider?> storage)
         {
             await using var source = await file.OpenReadAsync();
             using var content = new MemoryStream();
-            await source.CopyToAsync(content);
-            return content.Length <= LargestFile ? new PickedFile(file.Name, content.ToArray()) : throw new IOException(file.Name);
+            var buffer = new byte[81920];
+            while (await source.ReadAsync(buffer) is var count and > 0)
+            {
+                await content.WriteAsync(buffer.AsMemory(0, count));
+                if (content.Length > LargestFile)
+                {
+                    throw new IOException(Texts.Format("problem.tooLarge", file.Name));
+                }
+            }
+
+            return new PickedFile(file.Name, content.ToArray());
         }
     }
 

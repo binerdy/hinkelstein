@@ -113,15 +113,27 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
                     await this.WriteAsync(pipe, Describe(identities)).ConfigureAwait(false);
                     break;
                 case SignRequest when reader.Bytes() is var key && identities.FirstOrDefault(identity => identity.PublicKey.Span.SequenceEqual(key.Span)) is { } identity:
-                    var signature = identity.Sign(reader.Bytes().Span, reader.Number());
-                    vault.Databases.Find(identity.Database)!.NoteUse(identity.Entry, UseKind.UsedToSign);
-                    await this.WriteAsync(pipe, new SshWriter().Byte(Signature).Bytes(signature).ToArray()).ConfigureAwait(false);
+                    await this.AnswerAsync(pipe, vault, identity, reader.Bytes(), reader.Number()).ConfigureAwait(false);
                     return;
                 default:
                     await this.WriteAsync(pipe, [Failure]).ConfigureAwait(false);
                     break;
             }
         }
+    }
+
+    private async Task AnswerAsync(NamedPipeServerStream pipe, OpenVault vault, SshIdentity identity, ReadOnlyMemory<byte> data, uint flags)
+    {
+        var purpose = SshPurpose.Read(data, identity.PublicKey, identity.Title);
+        if (purpose is null || !await approval.AllowAsync(purpose, this.stop.Token).ConfigureAwait(false))
+        {
+            await this.WriteAsync(pipe, [Failure]).ConfigureAwait(false);
+            return;
+        }
+
+        var signature = identity.Sign(data.Span, flags);
+        vault.Databases.Find(identity.Database)!.NoteUse(identity.Entry, UseKind.UsedToSign);
+        await this.WriteAsync(pipe, new SshWriter().Byte(Signature).Bytes(signature).ToArray()).ConfigureAwait(false);
     }
 
     private async Task WriteAsync(NamedPipeServerStream pipe, byte[] message)

@@ -36,6 +36,8 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
     {
     }
 
+    public bool CopySecret(string secret, TimeSpan lifetime) => false;
+
     public void BringToFront()
     {
     }

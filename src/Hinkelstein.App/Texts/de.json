@@ -291,5 +291,19 @@
   "fill.help": "Dein Telefon bietet Hinkelstein überall an, wo ein Login gebraucht wird. Du bestätigst jedes Mal mit dem YubiKey, und nur dieses eine Login verlässt den Tresor.",
   "fill.choose": "In den Telefoneinstellungen einschalten",
   "fill.fill": "Ausfüllen",
-  "fill.database": "Wo soll es gespeichert werden?"
+  "fill.database": "Wo soll es gespeichert werden?",
+  "problem.tooLarge": "{0} ist zu gross",
+  "request.manySecrets": "Ein Programm möchte {0} Geheimnisse",
+  "request.sshLogin": "Als «{0}» mit dem Schlüssel «{1}» anmelden?",
+  "request.sshFile": "Etwas für «{0}» mit dem Schlüssel «{1}» signieren? Git macht das bei Commits.",
+  "token.key": "Schlüssel: {0}",
+  "token.audience": "Für: {0}",
+  "token.subject": "Im Namen von: {0}",
+  "token.issuer": "Ausgestellt von: {0}",
+  "token.lifetime": "{0} min gültig",
+  "token.keyId": "Schlüssel-ID: {0}",
+  "token.claims": "Behauptet ausserdem: {0}",
+  "fill.impostor": "Vorsicht! Diese App nennt sich {0}, ist aber nicht die App, für die du ein Login gespeichert hast. Sie könnte gefälscht sein. Brich ab, ausser du weisst, warum.",
+  "fill.for": "Login für {0}",
+  "overview.damaged": "Beschädigte Datenbanken auf diesem Gerät: {0}. Importiere ein Backup, um sie zurückzuholen."
 }

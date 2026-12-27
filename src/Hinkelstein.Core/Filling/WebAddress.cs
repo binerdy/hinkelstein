@@ -9,15 +9,28 @@ public static class WebAddress
 
     public static bool Matches(string savedAddresses, string page) =>
         Uri.TryCreate(page, UriKind.Absolute, out var visited)
-        && savedAddresses.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(saved => IsSamePlace(saved, visited));
+        && Split(savedAddresses).Any(saved => IsSamePlace(saved, visited));
 
-    public static string OfAndroidApp(string package) => $"{AndroidScheme}://{package}";
+    // The fingerprint keeps an app from posing as another one by taking its name.
+    public static string OfAndroidApp(string package, string certificate) => $"{AndroidScheme}://{certificate}@{package}";
+
+    // An app with the name of a saved one, but signed by somebody else.
+    public static bool IsImpostor(string savedAddresses, string page) =>
+        Parse(page) is { Scheme: AndroidScheme } asking
+        && Split(savedAddresses).Select(Parse).Any(saved =>
+            saved is { Scheme: AndroidScheme } && saved.IdnHost == asking.IdnHost && saved.UserInfo != asking.UserInfo);
+
+    // Leaves out the fingerprints of apps, which nobody can read.
+    public static string Shorten(string savedAddresses) =>
+        string.Join(' ', Split(savedAddresses).Select(address => Parse(address) is { Scheme: AndroidScheme } app ? $"{AndroidScheme}://{app.IdnHost}" : address));
 
     public static string HostOf(string address) => Parse(address)?.IdnHost ?? address;
 
     // Without HTTPS anyone on the network could pose as the website.
     public static bool IsProtected(string page) =>
         Uri.TryCreate(page, UriKind.Absolute, out var visited) && IsProtected(visited);
+
+    private static string[] Split(string savedAddresses) => savedAddresses.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
     private static bool IsSamePlace(string savedAddress, Uri visited)
     {
@@ -28,7 +41,7 @@ public static class WebAddress
 
         if (saved.Scheme == AndroidScheme || visited.Scheme == AndroidScheme)
         {
-            return saved.Scheme == visited.Scheme && saved.IdnHost == visited.IdnHost;
+            return saved.Scheme == visited.Scheme && saved.IdnHost == visited.IdnHost && saved.UserInfo == visited.UserInfo;
         }
 
         return IsProtected(visited) && saved.Port == visited.Port && IsSameHost(WithoutPrefix(saved.IdnHost), visited);

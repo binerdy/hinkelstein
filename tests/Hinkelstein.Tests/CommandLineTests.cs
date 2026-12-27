@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Hinkelstein.Cli;
 using Hinkelstein.Cli.Browser;
 using Hinkelstein.Cli.Running;
 using Hinkelstein.Core.Shell;
@@ -23,6 +24,19 @@ public sealed class CommandLineTests
         Assert.Equal(Secret, await File.ReadAllTextAsync(file.Path, TestContext.Current.CancellationToken));
         await Task.Delay(200, TestContext.Current.CancellationToken);
         await Assert.ThrowsAnyAsync<IOException>(() => File.ReadAllTextAsync(file.Path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void A_program_in_the_current_folder_is_not_mistaken_for_an_installed_one()
+    {
+        var installed = Directory.CreateTempSubdirectory("hinkelstein").FullName;
+        var name = OperatingSystem.IsWindows() ? "git.exe" : "git";
+        File.WriteAllText(Path.Combine(installed, name), string.Empty);
+
+        Assert.Equal(Path.Combine(installed, name), ProgramFinder.Find("git", string.Join(Path.PathSeparator, ".", installed)));
+        Assert.Throws<UsageException>(() => ProgramFinder.Find("git", string.Join(Path.PathSeparator, ".", "bin")));
+        Assert.Equal(Path.GetFullPath("tool"), ProgramFinder.Find("./tool", installed));
+        Directory.Delete(installed, recursive: true);
     }
 
     [Fact]

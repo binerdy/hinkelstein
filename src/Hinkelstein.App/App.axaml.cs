@@ -31,6 +31,15 @@ public class App : Application
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
+    // A phone draws nothing while the app is hidden, so a lock screen made in that time stays half empty.
+    public void ShowAgain()
+    {
+        if (this.Workspace is { IsOpen: false } workspace)
+        {
+            this.view?.Content = CreateView(workspace);
+        }
+    }
+
     public override void OnFrameworkInitializationCompleted()
     {
         if (CreatePlatform is not null)
@@ -57,7 +66,7 @@ public class App : Application
 
     private void Open(IPlatform platform)
     {
-        var workspace = new Workspace(platform, new Files(() => this.Top?.StorageProvider), new SecretClipboard(() => this.Top?.Clipboard));
+        var workspace = new Workspace(platform, new Files(() => this.Top?.StorageProvider), new SecretClipboard(() => this.Top?.Clipboard, platform.CopySecret));
         this.Workspace = workspace;
         this.Requests = new RequestDesk(workspace);
         Texts.Use(workspace.Settings.Current.Language);

@@ -291,5 +291,19 @@
   "fill.help": "Your phone offers Hinkelstein wherever a login is needed. Each time you confirm with your YubiKey, and only that one login leaves the vault.",
   "fill.choose": "Turn on in the phone settings",
   "fill.fill": "Fill in",
-  "fill.database": "Where should it be saved?"
+  "fill.database": "Where should it be saved?",
+  "problem.tooLarge": "{0} is too large",
+  "request.manySecrets": "A program asks for {0} secrets",
+  "request.sshLogin": "Sign in as “{0}” with the key “{1}”?",
+  "request.sshFile": "Sign something for “{0}” with the key “{1}”? Git does this for commits.",
+  "token.key": "Key: {0}",
+  "token.audience": "For: {0}",
+  "token.subject": "In the name of: {0}",
+  "token.issuer": "Issued by: {0}",
+  "token.lifetime": "Valid for {0} min",
+  "token.keyId": "Key ID: {0}",
+  "token.claims": "Also claims: {0}",
+  "fill.impostor": "Careful! This app calls itself {0}, but it is not the app you saved a login for. It may be a fake. Cancel, unless you know why.",
+  "fill.for": "Login for {0}",
+  "overview.damaged": "Damaged databases on this device: {0}. Import a backup to bring them back."
 }

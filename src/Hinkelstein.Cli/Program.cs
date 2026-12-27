@@ -49,6 +49,7 @@ internal static class Program
         ShellProblem.Ambiguous => $"Several entries are called '{exception.Detail}'. Rename one of them.",
         ShellProblem.UseOnly => $"'{exception.Detail}' may be used but not handed out. Try 'hink jwt'.",
         ShellProblem.NotAKey => $"This entry cannot sign: {exception.Detail}",
+        ShellProblem.Unreadable => "Hinkelstein did not accept the request. Ask for at most 10 secrets and keep texts short.",
         ShellProblem.NoVault => "There is no vault on this computer yet.",
         _ => "Hinkelstein did not understand this. Do app and hink have the same version?",
     };

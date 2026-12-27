@@ -20,6 +20,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         this.BackRequested += (_, back) => back.Handled = GoBack();
     }
 
+    protected override void OnRestart()
+    {
+        base.OnRestart();
+        (Avalonia.Application.Current as App.App)?.ShowAgain();
+    }
+
     private static bool GoBack()
     {
         if ((Avalonia.Application.Current as App.App)?.Workspace is not { } workspace)

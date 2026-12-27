@@ -76,7 +76,10 @@ public sealed class FillDesk(Workspace workspace)
             return await LoginQuestion.AskAsync(workspace.Dialogs, known, WebAddress.HostOf(address), accept, cancellation);
         }
 
-        var chosen = await LoginQuestion.AskAsync(workspace.Dialogs, LoginFinder.All(vault), Texts.Format("fill.unknown", WebAddress.HostOf(address)), accept, cancellation);
+        var all = LoginFinder.All(vault);
+        var place = WebAddress.HostOf(address);
+        var message = all.Any(login => WebAddress.IsImpostor(login.Entry.Website, address)) ? Texts.Format("fill.impostor", place) : Texts.Format("fill.unknown", place);
+        var chosen = await LoginQuestion.AskAsync(workspace.Dialogs, all, message, accept, cancellation);
         chosen?.Database.Edit(chosen.Entry.Id, chosen.Entry with { Website = $"{chosen.Entry.Website} {address}".Trim() });
         return chosen;
     }

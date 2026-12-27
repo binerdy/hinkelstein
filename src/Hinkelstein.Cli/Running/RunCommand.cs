@@ -11,7 +11,6 @@ internal static class RunCommand
 
     public static async Task<int> RunAsync(Arguments arguments)
     {
-        var purpose = $"hink run {arguments.Text} -- {string.Join(' ', arguments.Command)}";
         var files = arguments.TakeAll("--file").Select(Handover.Parse).ToList();
         var variables = arguments.TakeAll("--env").Select(Handover.Parse).ToList();
         if (arguments.TakeRest() is [var extra, ..])
@@ -24,9 +23,11 @@ internal static class RunCommand
             throw new UsageException("Name a secret and a program: hink run --file key=dev/signer -- app --key \"{key}\"");
         }
 
+        IReadOnlyList<string> command = [ProgramFinder.Find(arguments.Command[0]), .. arguments.Command.Skip(1)];
+        var purpose = $"hink run {arguments.Text} -- {string.Join(' ', command)}";
         var values = await ShellClient.AskAsync(
             new SecretRequest(purpose, [.. files.Concat(variables).Select(handover => handover.Reference)]), CancellationToken.None);
-        return await StartAsync(arguments.Command, files.Zip(values), variables.Zip(values.Skip(files.Count)));
+        return await StartAsync(command, files.Zip(values), variables.Zip(values.Skip(files.Count)));
     }
 
     internal static async Task<int> StartAsync(

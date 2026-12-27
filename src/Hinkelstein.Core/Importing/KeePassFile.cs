@@ -16,6 +16,7 @@ internal static class KeePassFile
     private const int SignatureSize = 12;
     private const int HashSize = 32;
     private const int VersionWithHmac = 4;
+    private const int LargestContent = 512 * 1024 * 1024;
 
     private static readonly Guid Aes = new("31c1f2e6-bf71-4350-be58-05216afc5aff");
     private static readonly Guid ChaCha20 = new("d6038a2b-8b6f-4cb5-a524-339a31dbb59a");
@@ -24,7 +25,7 @@ internal static class KeePassFile
 
     public static bool IsKeePass(ReadOnlySpan<byte> file) => file.StartsWith(Signature);
 
-    public static KeePassContent Open(ReadOnlyMemory<byte> file, string password)
+    public static KeePassContent Open(ReadOnlyMemory<byte> file, string password, CancellationToken cancellation)
     {
         try
         {
@@ -33,7 +34,7 @@ internal static class KeePassFile
             var headerBytes = file[..(SignatureSize + header.Size)];
             var body = file[headerBytes.Length..];
             var composite = SHA256.HashData(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
-            var transformed = KeePassKdf.Transform(composite, header);
+            var transformed = KeePassKdf.Transform(composite, header, cancellation);
             return version >= VersionWithHmac
                 ? OpenVersion4(headerBytes, header, body, transformed)
                 : OpenVersion3(header, body, transformed);
@@ -175,7 +176,16 @@ internal static class KeePassFile
     {
         using var source = new GZipStream(new MemoryStream(compressed), CompressionMode.Decompress);
         using var target = new MemoryStream();
-        source.CopyTo(target);
+        var buffer = new byte[81920];
+        while (source.Read(buffer) is var count and > 0)
+        {
+            target.Write(buffer, 0, count);
+            if (target.Length > LargestContent)
+            {
+                throw new InvalidDataException("The KeePass file unpacks to more than it should.");
+            }
+        }
+
         return target.ToArray();
     }
 

@@ -6,6 +6,7 @@ using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
 using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Backups;
+using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Syncing;
 using Hinkelstein.Core.Vaults;
@@ -15,12 +16,14 @@ namespace Hinkelstein.App.Frame;
 // What all pages share: the vault, whether it is open, and the ways to talk to the user.
 public sealed class Workspace : ObservableObject, IAsyncDisposable
 {
+    private static readonly TimeSpan PatienceAfterLeaving = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan BackupCheckInterval = TimeSpan.FromMinutes(15);
 
     private readonly IdleLock idleLock;
     private readonly DispatcherTimer backupTimer;
     private bool isOpenedByRecoveryCode;
     private bool isClosed;
+    private bool hasLeft;
 
     public Workspace(IPlatform platform, Files files, SecretClipboard clipboard)
     {
@@ -31,9 +34,9 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Settings = new SettingsFile(platform.DataFolder);
         this.Place = new VaultPlace(Path.Combine(platform.DataFolder, "vault"), platform.Protection, TimeProvider.System);
         this.SecurityKey = platform.CreateSecurityKey(this.Dialogs);
-        this.idleLock = new IdleLock(() => TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes), this.LockWhenUnattended);
+        this.idleLock = new IdleLock(this.ChoosePatience, this.LockOrStop);
         this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
-        platform.Left += (_, _) => this.LockWhenUnattended();
+        platform.Left += (_, _) => this.NoteLeaving();
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
 
@@ -146,7 +149,11 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void NoteActivity() => this.idleLock.NoteActivity();
+    public void NoteActivity()
+    {
+        this.hasLeft = false;
+        this.idleLock.NoteActivity();
+    }
 
     // Every change goes through here, so linked devices hear about it at once.
     public void Change(Action<OpenVault> change)
@@ -256,6 +263,33 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         }
 
         this.Navigator.Current?.Refresh();
+    }
+
+    // Linking waits for another device without a touch on this one.
+    private TimeSpan ChoosePatience() => (this.Activity.IsBusy, this.hasLeft) switch
+    {
+        (false, _) => TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes),
+        (true, true) => PatienceAfterLeaving,
+        _ => LinkOffer.Lifetime,
+    };
+
+    private void NoteLeaving()
+    {
+        this.idleLock.NoteActivity();
+        this.hasLeft = true;
+        this.LockWhenUnattended();
+    }
+
+    // An unfinished question or request must not keep the vault open for whoever comes by.
+    private void LockOrStop()
+    {
+        if (this.Activity.IsBusy && !this.Files.IsPicking)
+        {
+            this.Dialogs.CloseAll();
+            this.Activity.Cancel();
+        }
+
+        this.LockWhenUnattended();
     }
 
     private void LockIfUserLeftMeanwhile()

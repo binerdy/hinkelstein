@@ -54,6 +54,8 @@ internal sealed class DesktopPlatform : IPlatform
 
     public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult<string?>(null);
 
+    public bool CopySecret(string secret, TimeSpan lifetime) => false;
+
     public void BringToFront()
     {
         if (Window is { } window)

@@ -1,4 +1,5 @@
 ﻿using Android.App.Assist;
+using Android.Content.PM;
 using Android.Service.Autofill;
 using Android.Text;
 using Android.Views;
@@ -16,12 +17,19 @@ internal sealed class LoginForm
     private const InputTypes KindOfInput = InputTypes.MaskClass | InputTypes.MaskVariation;
 
     private readonly string package;
+    private readonly string certificate;
+    private readonly bool isBrowser;
     private AutofillId? lastTextField;
     private string lastText = string.Empty;
     private string? webHost;
     private string? webScheme;
 
-    private LoginForm(string package) => this.package = package;
+    private LoginForm(string package, string certificate, bool isBrowser)
+    {
+        this.package = package;
+        this.certificate = certificate;
+        this.isBrowser = isBrowser;
+    }
 
     public AutofillId? UserName { get; private set; }
 
@@ -34,20 +42,22 @@ internal sealed class LoginForm
     public IEnumerable<AutofillId> Fields => new[] { this.UserName, this.Password }.OfType<AutofillId>();
 
     // Any app can claim to show a website, so only browsers are believed.
-    public string Address => this.webHost is not null && KnownBrowsers.Include(this.package)
+    public string Address => this.webHost is not null && this.isBrowser
         ? $"{this.webScheme ?? Uri.UriSchemeHttps}://{this.webHost}"
-        : WebAddress.OfAndroidApp(this.package);
+        : WebAddress.OfAndroidApp(this.package, this.certificate);
 
     private bool IsSafe => this.webHost is null || WebAddress.IsProtected($"{this.webScheme ?? Uri.UriSchemeHttps}://{this.webHost}");
 
-    public static LoginForm? Find(IList<FillContext>? contexts)
+    public static LoginForm? Find(IList<FillContext>? contexts, PackageManager packages)
     {
-        if (contexts is not [.., var latest] || latest.Structure?.ActivityComponent?.PackageName is not { } package)
+        if (contexts is not [.., var latest]
+            || latest.Structure?.ActivityComponent?.PackageName is not { } package
+            || AppCertificate.FingerprintOf(packages, package) is not { } certificate)
         {
             return null;
         }
 
-        var form = new LoginForm(package);
+        var form = new LoginForm(package, certificate, KnownBrowsers.Include(packages, package));
         for (var window = 0; window < latest.Structure.WindowNodeCount; window++)
         {
             form.Read(latest.Structure.GetWindowNodeAt(window)?.RootViewNode, frame: null);

@@ -8,5 +8,11 @@ public sealed partial class FillView : UserControl
 {
     public FillView() => this.InitializeComponent();
 
-    public static FillView For(Workspace workspace) => new() { DataContext = new MainFrame(workspace) };
+    // Names whoever asks before the YubiKey is touched, so a wrong site or app is noticed in time.
+    public static FillView For(Workspace workspace, string asking)
+    {
+        var view = new FillView { DataContext = new MainFrame(workspace) };
+        view.Asking.Text = asking;
+        return view;
+    }
 }

@@ -26,12 +26,19 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     [ObservableProperty]
     public partial bool HasTooFewKeys { get; private set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDamage))]
+    public partial string Damage { get; private set; } = string.Empty;
+
+    public bool HasDamage => this.Damage.Length > 0;
+
     public bool IsSearching => this.Search.Trim().Length > 0;
 
     public override void Refresh()
     {
         this.Databases = [.. workspace.Open.Databases.All.Select(database => new DatabaseCard(database, workspace.Open))];
         this.HasTooFewKeys = workspace.Open.Keys.HasTooFewKeys;
+        this.Damage = workspace.Open.Databases.DamagedCount is var count and > 0 ? Texts.Format("overview.damaged", count) : string.Empty;
         this.FindResults();
     }
 

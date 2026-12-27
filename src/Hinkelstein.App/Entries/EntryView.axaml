@@ -14,12 +14,13 @@
           <ItemsControl ItemsSource="{Binding Conflicts}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="entries:ConflictRow">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,4">
                   <StackPanel>
                     <TextBlock Classes="soft" Text="{Binding Description}" />
                     <TextBlock Classes="mono" Text="{Binding Value}" />
                   </StackPanel>
-                  <Button Grid.Column="1" Command="{Binding $parent[ItemsControl].((entries:EntryPage)DataContext).KeepCommand}" CommandParameter="{Binding}" Content="{f:Text conflict.keep}" />
+                  <Button Classes="round" Command="{Binding RevealCommand}" Grid.Column="1" IsVisible="{Binding CanReveal}" ToolTip.Tip="{f:Text entry.reveal}" AutomationProperties.Name="{f:Text entry.reveal}"><Path Classes="icon soft" Data="{StaticResource IconEye}" /></Button>
+                  <Button Grid.Column="2" Command="{Binding $parent[ItemsControl].((entries:EntryPage)DataContext).KeepCommand}" CommandParameter="{Binding}" Content="{f:Text conflict.keep}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -39,7 +39,7 @@ public sealed class UpdateFinder(HttpClient http, Uri releases, IReadOnlyList<Re
             var source = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
             await using (source.ConfigureAwait(false))
             {
-                await source.CopyToAsync(file, cancellation).ConfigureAwait(false);
+                await CopyAsync(source, file, expected.Size, cancellation).ConfigureAwait(false);
             }
 
             file.Position = 0;
@@ -51,6 +51,16 @@ public sealed class UpdateFinder(HttpClient http, Uri releases, IReadOnlyList<Re
 
         File.Delete(target);
         throw new UpdateException("The downloaded update differs from what was signed and was deleted.");
+    }
+
+    // Stops soon after the signed size, so nobody can fill the disk with an endless download.
+    private static async Task CopyAsync(Stream source, Stream target, long size, CancellationToken cancellation)
+    {
+        var buffer = new byte[81920];
+        while (target.Position <= size && await source.ReadAsync(buffer, cancellation).ConfigureAwait(false) is var count and > 0)
+        {
+            await target.WriteAsync(buffer.AsMemory(0, count), cancellation).ConfigureAwait(false);
+        }
     }
 
     private async Task<byte[]> ReadAsync(string name, CancellationToken cancellation)

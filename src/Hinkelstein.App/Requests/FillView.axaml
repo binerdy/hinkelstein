@@ -8,7 +8,8 @@
   <Panel Background="{DynamicResource Ground}">
     <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,96,0,0" Spacing="12">
       <Path Classes="icon accent" Data="{StaticResource IconStone}" Width="56" Height="56" Stretch="Uniform" />
-      <TextBlock Classes="title" Text="Hinkelstein" />
+      <TextBlock Classes="title" Text="Hinkelstein" HorizontalAlignment="Center" />
+      <TextBlock x:Name="Asking" FontSize="17" TextAlignment="Center" MaxWidth="340" />
     </StackPanel>
     <frame:Overlays />
   </Panel>

@@ -71,12 +71,35 @@ public sealed class ShellTests
     [InlineData("mail.example", "https://mail.example:8443", false)]
     [InlineData("http://localhost:5000", "http://localhost:5000/login", true)]
     [InlineData("example", "https://mail.example", false)]
-    [InlineData("android://com.mail", "android://com.mail", true)]
-    [InlineData("android://com.mail", "android://com.mail.evil", false)]
-    [InlineData("com.mail", "android://com.mail", false)]
+    [InlineData("android://real@com.mail", "android://real@com.mail", true)]
+    [InlineData("android://real@com.mail", "android://real@com.mail.evil", false)]
+    [InlineData("android://real@com.mail", "android://fake@com.mail", false)]
+    [InlineData("android://com.mail", "android://fake@com.mail", false)]
+    [InlineData("com.mail", "android://real@com.mail", false)]
     [InlineData("", "https://mail.example", false)]
     public void Passwords_only_go_where_they_belong(string saved, string page, bool expected) =>
         Assert.Equal(expected, WebAddress.Matches(saved, page));
+
+    [Theory]
+    [InlineData("https://mail.example android://real@com.mail", "android://fake@com.mail", true)]
+    [InlineData("android://real@com.mail", "android://real@com.mail", false)]
+    [InlineData("android://real@com.mail", "android://other@com.chat", false)]
+    [InlineData("com.mail", "https://com.mail", false)]
+    public void An_app_that_borrows_a_name_is_noticed(string saved, string page, bool expected) =>
+        Assert.Equal(expected, WebAddress.IsImpostor(saved, page));
+
+    [Fact]
+    public void Fingerprints_are_not_shown() =>
+        Assert.Equal("mail.example android://com.mail", WebAddress.Shorten("mail.example android://real@com.mail"));
+
+    [Fact]
+    public async Task Requests_too_long_to_read_are_turned_down()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+
+        Assert.Equal(ShellProblem.Unreadable, (await Ask(obelix.Open, new SecretRequest("test", [.. Enumerable.Repeat("dev/api", 11)]))).Problem);
+        Assert.Equal(ShellProblem.Unreadable, (await Ask(obelix.Open, new TokenRequest("test", "dev/signer", new TokenContent { Claims = new string(' ', 1001) }))).Problem);
+    }
 
     [Fact]
     public async Task A_website_gets_one_login_that_the_user_chose()

@@ -58,13 +58,13 @@ internal static class CsvImport
     private static IEnumerable<List<string>> ReadRows(string text)
     {
         var row = new List<string>();
-        var rest = text;
-        while (rest.Length > 0)
+        var position = 0;
+        while (position < text.Length)
         {
-            var (cell, end) = rest[0] == '"' ? ReadQuotedCell(rest) : ReadPlainCell(rest);
+            var (cell, end) = text[position] == '"' ? ReadQuotedCell(text, position) : ReadPlainCell(text, position);
             row.Add(cell);
-            var isEndOfRow = end >= rest.Length || rest[end] != ',';
-            rest = rest[Math.Min(end + 1, rest.Length)..];
+            var isEndOfRow = end >= text.Length || text[end] != ',';
+            position = end + 1;
             if (isEndOfRow)
             {
                 yield return row;
@@ -73,18 +73,17 @@ internal static class CsvImport
         }
     }
 
-    private static (string Cell, int End) ReadPlainCell(string text)
+    private static (string Cell, int End) ReadPlainCell(string text, int start)
     {
-        var end = text.AsSpan().IndexOfAny(',', '\n');
-        end = end < 0 ? text.Length : end;
-        return (text[..end].TrimEnd('\r'), end);
+        var end = EndOfCell(text, start);
+        return (text[start..end].TrimEnd('\r'), end);
     }
 
     // Inside quotes, a doubled quote stands for one.
-    private static (string Cell, int End) ReadQuotedCell(string text)
+    private static (string Cell, int End) ReadQuotedCell(string text, int start)
     {
         var cell = new StringBuilder();
-        var position = 1;
+        var position = start + 1;
         while (position < text.Length)
         {
             var quote = text.IndexOf('"', position);
@@ -93,13 +92,18 @@ internal static class CsvImport
             position = quote + 2;
             if (quote + 1 >= text.Length || text[quote + 1] != '"')
             {
-                var end = text.AsSpan(Math.Min(quote + 1, text.Length)).IndexOfAny(',', '\n');
-                return (cell.ToString(), end < 0 ? text.Length : quote + 1 + end);
+                return (cell.ToString(), EndOfCell(text, Math.Min(quote + 1, text.Length)));
             }
 
             cell.Append('"');
         }
 
         return (cell.ToString(), text.Length);
+    }
+
+    private static int EndOfCell(string text, int start)
+    {
+        var end = text.AsSpan(start).IndexOfAny(',', '\n');
+        return end < 0 ? text.Length : start + end;
     }
 }

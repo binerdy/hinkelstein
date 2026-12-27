@@ -35,6 +35,9 @@ public interface IPlatform
 
     Task<string?> ScanCodeAsync(CancellationToken cancellation);
 
+    // False if the clipboard needs no special treatment here.
+    bool CopySecret(string secret, TimeSpan lifetime);
+
     void BringToFront();
 
     // Opens the settings of the phone where Hinkelstein is chosen for filling.

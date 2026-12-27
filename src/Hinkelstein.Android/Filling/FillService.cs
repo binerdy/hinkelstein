@@ -13,13 +13,13 @@ public sealed class FillService : AutofillService
 {
     public override void OnFillRequest(FillRequest request, CancellationSignal cancellationSignal, FillCallback callback)
     {
-        var form = LoginForm.Find(request.FillContexts);
+        var form = LoginForm.Find(request.FillContexts, this.PackageManager!);
         callback.OnSuccess(form is null || form.IsFrom(this.PackageName!) ? null : this.Offer(form));
     }
 
     public override void OnSaveRequest(SaveRequest request, SaveCallback callback)
     {
-        if (LoginForm.Find(request.FillContexts) is not { TypedPassword.Length: > 0 } form)
+        if (LoginForm.Find(request.FillContexts, this.PackageManager!) is not { TypedPassword.Length: > 0 } form)
         {
             callback.OnSuccess();
             return;

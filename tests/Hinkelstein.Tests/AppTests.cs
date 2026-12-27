@@ -200,7 +200,7 @@ public sealed class AppTests : IDisposable
 
     private static async Task<Workspace> CreateVaultAsync(IPlatform platform)
     {
-        var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null));
+        var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
         workspace.Start();
         await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
         var recovery = (RecoveryCodePage)workspace.Navigator.Current;
@@ -249,7 +249,7 @@ public sealed class AppTests : IDisposable
     }
 
     private Workspace CreateWorkspace() =>
-        new(new TestPlatform(this.folder, new FakeYubiKey()), new Files(() => null), new SecretClipboard(() => null));
+        new(new TestPlatform(this.folder, new FakeYubiKey()), new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S1144", Justification = "Called through reflection.")]
     private static class TestApp

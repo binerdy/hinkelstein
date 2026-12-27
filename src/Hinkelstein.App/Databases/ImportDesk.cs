@@ -64,7 +64,8 @@ internal sealed class ImportDesk(Workspace workspace)
         }
 
         ImportResult? result = null;
-        if (!await workspace.Activity.RunAsync("busy.import", async _ => result = await Task.Run(() => Importer.Read(file.Content, password))))
+        if (!await workspace.Activity.RunAsync("busy.import", async cancellation =>
+            result = await Task.Run(() => Importer.Read(file.Content, password, cancellation), cancellation).WaitAsync(cancellation)))
         {
             return;
         }

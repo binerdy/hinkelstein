@@ -93,6 +93,27 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_damaged_database_comes_back_from_its_export()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var village = obelix.Open.Databases.Create("Village");
+        village.Add(Mail);
+        using var export = new MemoryStream();
+        await Exporter.ExportAsync(obelix.Open, [village.Id], export, await obelix.Confirm(), default);
+        obelix.Lock();
+        var log = Directory.EnumerateFiles(Path.Combine(obelix.Place.DatabasesFolder, village.Id), "*.log").Single();
+        await File.WriteAllLinesAsync(log, (await File.ReadAllLinesAsync(log, default)).Reverse(), default);
+        await obelix.Reopen();
+        Assert.Equal(1, obelix.Open.Databases.DamagedCount);
+        export.Position = 0;
+
+        await Restorer.ImportAsync(export, obelix.Open, new YubiKeyOpener(obelix.YubiKey), default);
+
+        Assert.Equal(0, obelix.Open.Databases.DamagedCount);
+        Assert.Equal(Mail.Title, Assert.Single(Assert.Single(obelix.Open.Databases.All).Entries).Title);
+    }
+
+    [Fact]
     public async Task An_export_from_another_vault_becomes_a_database_of_mine()
     {
         var yubiKey = new FakeYubiKey();

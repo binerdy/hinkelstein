@@ -5,6 +5,8 @@ namespace Hinkelstein.Core.Importing;
 
 internal static class KeePassImport
 {
+    private const int DeepestGroup = 100;
+
     private static readonly string[] KnownFields = ["Title", "UserName", "Password", "URL", "Notes"];
 
     public static ImportResult Read(KeePassContent content)
@@ -13,11 +15,16 @@ internal static class KeePassImport
         var skipped = new List<SkippedItem>();
         var recycleBin = content.Document.Descendants("RecycleBinUUID").FirstOrDefault()?.Value;
         var root = content.Document.Root!.Element("Root")!.Element("Group")!;
-        ReadGroup(root, string.Empty);
+        ReadGroup(root, string.Empty, depth: 0);
         return new ImportResult(entries, skipped);
 
-        void ReadGroup(XElement group, string path)
+        void ReadGroup(XElement group, string path, int depth)
         {
+            if (depth > DeepestGroup)
+            {
+                throw new InvalidDataException("The groups are nested too deeply.");
+            }
+
             if (group.Element("UUID")?.Value == recycleBin)
             {
                 return;
@@ -36,7 +43,7 @@ internal static class KeePassImport
             foreach (var child in group.Elements("Group"))
             {
                 var name = child.Element("Name")?.Value ?? string.Empty;
-                ReadGroup(child, path.Length > 0 ? $"{path} / {name}" : name);
+                ReadGroup(child, path.Length > 0 ? $"{path} / {name}" : name, depth + 1);
             }
         }
     }
