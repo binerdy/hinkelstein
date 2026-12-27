@@ -4,15 +4,18 @@
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="Ground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="Surface" Color="#F5F7F8" />
-          <SolidColorBrush x:Key="SurfaceHover" Color="#EBEFF1" />
-          <SolidColorBrush x:Key="Line" Color="#DDE3E6" />
+          <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SurfaceHover" Color="#EDF8F6" />
+          <SolidColorBrush x:Key="Field" Color="#F0FAF8" />
+          <SolidColorBrush x:Key="Control" Color="#DCF2EE" />
+          <SolidColorBrush x:Key="ControlHover" Color="#C8E8E2" />
+          <SolidColorBrush x:Key="Line" Color="#CFE4E0" />
           <SolidColorBrush x:Key="Ink" Color="#15191B" />
-          <SolidColorBrush x:Key="InkSoft" Color="#59636A" />
+          <SolidColorBrush x:Key="InkSoft" Color="#506664" />
           <SolidColorBrush x:Key="Accent" Color="#2F6B52" />
           <SolidColorBrush x:Key="AccentHover" Color="#275B45" />
           <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentSoft" Color="#E0F0E8" />
+          <SolidColorBrush x:Key="AccentSoft" Color="#D6F0EA" />
           <SolidColorBrush x:Key="Danger" Color="#B3372B" />
           <SolidColorBrush x:Key="DangerSoft" Color="#FCE8E6" />
           <SolidColorBrush x:Key="Shade" Color="#66101418" />
@@ -21,6 +24,9 @@
           <SolidColorBrush x:Key="Ground" Color="#111311" />
           <SolidColorBrush x:Key="Surface" Color="#1A1D1A" />
           <SolidColorBrush x:Key="SurfaceHover" Color="#242824" />
+          <SolidColorBrush x:Key="Field" Color="#1A1D1A" />
+          <SolidColorBrush x:Key="Control" Color="#242824" />
+          <SolidColorBrush x:Key="ControlHover" Color="#2B302B" />
           <SolidColorBrush x:Key="Line" Color="#2B302B" />
           <SolidColorBrush x:Key="Ink" Color="#ECEDE7" />
           <SolidColorBrush x:Key="InkSoft" Color="#9BA197" />
@@ -38,8 +44,8 @@
       <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
       <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
       <x:Double x:Key="TextControlThemeMinHeight">44</x:Double>
-      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Surface" />
-      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Surface" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Field" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Field" />
       <Thickness x:Key="TextControlThemePadding">12,11,12,9</Thickness>
     </ResourceDictionary>
   </Styles.Resources>
@@ -125,13 +131,13 @@
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    <Setter Property="Background" Value="{DynamicResource Control}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Line}" />
+    <Setter Property="Background" Value="{DynamicResource ControlHover}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
   </Style>
   <Style Selector="Button.primary">
@@ -184,11 +190,11 @@
 
   <Style Selector="TextBox">
     <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
   </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     <Setter Property="BorderThickness" Value="1.5" />
   </Style>
@@ -196,7 +202,7 @@
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
   </Style>
   <Style Selector="StackPanel.form > TextBlock">
