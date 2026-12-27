@@ -15,6 +15,8 @@
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(MSBuildThisFileDirectory).artifacts</ArtifactsPath>
     <Deterministic>true</Deterministic>
+    <!-- SourceLink rejects the SHA-256 commit ids of this repository. -->
+    <EnableSourceLink>false</EnableSourceLink>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;NU1507</NoWarn>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
