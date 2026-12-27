@@ -1,0 +1,14 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:frame="using:Hinkelstein.App.Frame"
+  x:Class="Hinkelstein.App.Requests.FillView"
+  x:DataType="frame:MainFrame">
+  <Panel Background="{DynamicResource Ground}">
+    <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,96,0,0" Spacing="12">
+      <Path Classes="icon accent" Data="{StaticResource IconStone}" Width="56" Height="56" Stretch="Uniform" />
+      <TextBlock Classes="title" Text="Hinkelstein" />
+    </StackPanel>
+    <frame:Overlays />
+  </Panel>
+</UserControl>

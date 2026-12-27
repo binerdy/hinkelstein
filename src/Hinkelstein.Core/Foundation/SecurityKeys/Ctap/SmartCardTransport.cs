@@ -8,11 +8,16 @@ public sealed class SmartCardTransport(Func<ReadOnlyMemory<byte>, Task<byte[]>> 
     private const int Success = 0x9000;
     private const int StillWorking = 0x9100;
 
+    private static readonly byte[] SelectManagement = [0x00, 0xA4, 0x04, 0x00, 0x08, 0xA0, 0x00, 0x00, 0x05, 0x27, 0x47, 0x11, 0x17, 0x00];
     private static readonly byte[] SelectFido = [0x00, 0xA4, 0x04, 0x00, 0x08, 0xA0, 0x00, 0x00, 0x06, 0x47, 0x2F, 0x00, 0x01, 0x00];
     private static readonly byte[] AskAgain = [0x80, 0x11, 0x00, 0x00, 0x00];
 
+    public string? Firmware { get; private set; }
+
     public async Task SelectAsync()
     {
+        var (known, greeting) = await this.SendAsync(SelectManagement).ConfigureAwait(false);
+        this.Firmware = known == Success ? YubiKeyFirmware.FromGreeting(greeting) : null;
         var (status, _) = await this.SendAsync(SelectFido).ConfigureAwait(false);
         if (status != Success)
         {

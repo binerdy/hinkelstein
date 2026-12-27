@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 
 // CTAP2 over USB: messages cut into reports of 64 bytes.
-public sealed class HidTransport(Func<ReadOnlyMemory<byte>, Task> write, Func<CancellationToken, Task<byte[]>> read) : ICtapTransport
+public sealed class HidTransport(Func<ReadOnlyMemory<byte>, Task> write, Func<CancellationToken, Task<byte[]>> read, string? firmware = null) : ICtapTransport
 {
     private const int ReportSize = 64;
     private const int FirstHeader = 7;
@@ -16,6 +16,8 @@ public sealed class HidTransport(Func<ReadOnlyMemory<byte>, Task> write, Func<Ca
     private const byte Error = 0xBF;
 
     private uint channel = uint.MaxValue;
+
+    public string? Firmware => firmware;
 
     public async Task OpenAsync(CancellationToken cancellation)
     {

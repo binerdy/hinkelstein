@@ -9,6 +9,7 @@ using Hinkelstein.App.Devices;
 using Hinkelstein.App.Entries;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
+using Hinkelstein.App.Requests;
 using Hinkelstein.App.SecurityKeys;
 using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
@@ -63,7 +64,7 @@ public sealed class AppTests : IDisposable
         workspace.Navigator.Go(new EntryPage(workspace, personal.Id, personal.Entries.First(entry => entry.Title == "Mail").Id));
         ((EntryPage)workspace.Navigator.Current).Fields[1].RevealCommand.Execute(null);
         Picture("5-entry");
-        workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { IsGeneratorOpen = true });
+        workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { IsAdvancedOpen = true });
         Picture("6-editor");
         workspace.Navigator.Go(new DatabaseSettingsPage(workspace, personal.Id));
         Picture("7-database-settings");
@@ -89,12 +90,7 @@ public sealed class AppTests : IDisposable
     {
         var yubiKey = new FakeYubiKey();
         var platform = new TestPlatform(this.folder, yubiKey);
-        await using var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null));
-        workspace.Start();
-        await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
-        var recovery = (RecoveryCodePage)workspace.Navigator.Current;
-        recovery.LastCharacters = recovery.Code[^4..];
-        recovery.FinishCommand.Execute(null);
+        await using var workspace = await CreateVaultAsync(platform);
         var database = workspace.Open.Databases.All[0].Id;
         var settings = new DatabaseSettingsPage(workspace, database);
         workspace.Navigator.Go(settings);
@@ -116,7 +112,110 @@ public sealed class AppTests : IDisposable
         Assert.True(workspace.IsOpen);
     });
 
+    [Fact]
+    public Task The_phone_fills_and_saves_one_login_per_YubiKey_confirmation_and_the_vault_stays_locked() => Run(async () =>
+    {
+        const string Page = "https://shop.example";
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        workspace.Open.Databases.All[0].Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Website = "boar.example" });
+        workspace.Lock();
+        var desk = new FillDesk(workspace);
+        var touches = yubiKey.Touches;
+
+        var unknown = desk.FillAsync(Page);
+        var question = await QuestionAsync(workspace);
+        question.Chosen = question.Choices[0];
+        question.Yes();
+        Assert.Equal(new FilledLogin("obelix", "granite"), await unknown);
+        Assert.Equal(new FilledLogin("obelix", "granite"), await desk.FillAsync(Page));
+
+        var saving = desk.SaveAsync(Page, "obelix", "menhir");
+        (await QuestionAsync(workspace)).Yes();
+        Assert.True(await saving);
+        Assert.Equal(new FilledLogin("obelix", "menhir"), await desk.FillAsync(Page));
+        Assert.Equal(4, yubiKey.Touches - touches);
+        Assert.False(workspace.IsOpen);
+    });
+
+    [Fact]
+    public Task Each_database_has_its_own_password_rules_and_one_password_can_differ() => Run(async () =>
+    {
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
+        var database = workspace.Open.Databases.All[0];
+        var other = workspace.Open.Databases.Create("Other");
+        var settings = new DatabaseSettingsPage(workspace, database.Id);
+        settings.Rules.Length = "4";
+        settings.SaveRulesCommand.Execute(null);
+        Assert.Equal(24, database.Recipe.Length);
+        settings.Rules.Length = "40";
+        settings.Rules.HasSymbols = false;
+        settings.SaveRulesCommand.Execute(null);
+        Assert.Equal((40, string.Empty), (database.Recipe.Length, database.Recipe.Symbols));
+        Assert.Equal(new PasswordRecipe(), other.Recipe);
+
+        var editor = new EntryEditorPage(workspace, database.Id, null, string.Empty);
+        Assert.Equal(40, editor.Password.Length);
+        Assert.All(editor.Password, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
+        editor.Rules.Length = "12";
+        Assert.Equal(12, editor.Password.Length);
+        editor.Password = "typed by hand";
+        editor.Rules.Length = "50";
+        Assert.Equal("typed by hand", editor.Password);
+        editor.GenerateCommand.Execute(null);
+        Assert.Equal(50, editor.Password.Length);
+        Assert.Equal(40, database.Recipe.Length);
+    });
+
+    [Fact]
+    public Task A_firmware_unknown_at_first_is_filled_in_by_a_later_unlock() => Run(async () =>
+    {
+        var yubiKey = new FakeYubiKey { Firmware = null };
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        Assert.Null(workspace.Open.Keys.YubiKeys[0].Firmware);
+        workspace.Lock();
+        yubiKey.Firmware = "5.7.1";
+        await workspace.UnlockAsync();
+        Assert.Equal("5.7.1", workspace.Open.Keys.YubiKeys[0].Firmware);
+        Assert.False(workspace.Open.IsOutdated);
+        workspace.Lock();
+        await workspace.UnlockAsync();
+        Assert.True(workspace.IsOpen);
+    });
+
+    [Fact]
+    public Task A_vault_that_opens_after_the_user_has_left_locks_again() => Run(async () =>
+    {
+        var platform = new TestPlatform(this.folder, new FakeYubiKey());
+        await using var workspace = await CreateVaultAsync(platform);
+        workspace.Lock();
+        platform.IsAway = true;
+        await workspace.UnlockAsync();
+        Assert.False(workspace.IsOpen);
+    });
+
     public void Dispose() => Directory.Delete(this.folder, recursive: true);
+
+    private static async Task<Workspace> CreateVaultAsync(IPlatform platform)
+    {
+        var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null));
+        workspace.Start();
+        await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
+        var recovery = (RecoveryCodePage)workspace.Navigator.Current;
+        recovery.LastCharacters = recovery.Code[^4..];
+        recovery.FinishCommand.Execute(null);
+        return workspace;
+    }
+
+    private static async Task<Question> QuestionAsync(Workspace workspace)
+    {
+        while (workspace.Dialogs.Current is null)
+        {
+            await Task.Delay(10);
+        }
+
+        return workspace.Dialogs.Current;
+    }
 
     private static Task Run(Func<Task> test) => Session.Dispatch(
         async () =>

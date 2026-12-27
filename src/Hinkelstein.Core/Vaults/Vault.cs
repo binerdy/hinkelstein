@@ -70,7 +70,8 @@ public sealed class Vault : IDisposable
 
     public async Task<OpenVault> UnlockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        var session = new VaultSession(this, await this.OpenLockAsync(opener, cancellation).ConfigureAwait(false));
+        var (keys, openedBy) = await this.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
+        var session = new VaultSession(this, keys) { OpenedBy = openedBy };
         session.Start();
         return new OpenVault(session);
     }
@@ -147,7 +148,7 @@ public sealed class Vault : IDisposable
         SafeFile.Replace(this.Place.PendingLockPath, JsonSerializer.SerializeToUtf8Bytes(received, KeysJson.Default.VaultLock));
     }
 
-    internal async Task<KeyChain> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
+    internal async Task<(KeyChain Keys, (string Slot, string? Firmware) OpenedBy)> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
         using var slot = await opener.OpenSlotAsync(this.Lock, cancellation).ConfigureAwait(false);
         var pending = ReadLock(this.Place.PendingLockPath);
@@ -165,7 +166,7 @@ public sealed class Vault : IDisposable
             File.Delete(this.Place.PendingLockPath);
         }
 
-        return keys;
+        return (keys, (slot.Id, slot.Firmware));
     }
 
     internal IReadOnlyList<Invitation> Invitations() =>

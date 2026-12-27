@@ -2,17 +2,19 @@
 
 namespace Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 
-internal sealed record CtapInfo(bool CanDeriveSecrets, bool HasPin, bool HasPermissions, int PinProtocol)
+internal sealed record CtapInfo(bool CanDeriveSecrets, bool HasPin, bool HasPermissions, int PinProtocol, string? Firmware)
 {
     private const int Extensions = 2;
     private const int Options = 4;
     private const int PinProtocols = 6;
+    private const int FirmwareVersion = 14;
 
     public static CtapInfo Read(CborReader reader)
     {
         var extensions = new List<string>();
         var options = new Dictionary<string, bool>();
         var protocols = new List<int>();
+        string? firmware = null;
         reader.ReadStartMap();
         while (reader.PeekState() != CborReaderState.EndMap)
         {
@@ -33,6 +35,9 @@ internal sealed record CtapInfo(bool CanDeriveSecrets, bool HasPin, bool HasPerm
 
                     reader.ReadEndMap();
                     break;
+                case FirmwareVersion when reader.PeekState() == CborReaderState.UnsignedInteger:
+                    firmware = YubiKeyFirmware.FromFido(reader.ReadUInt32());
+                    break;
                 default:
                     reader.SkipValue();
                     break;
@@ -43,7 +48,8 @@ internal sealed record CtapInfo(bool CanDeriveSecrets, bool HasPin, bool HasPerm
             extensions.Contains("hmac-secret"),
             options.GetValueOrDefault("clientPin"),
             options.GetValueOrDefault("pinUvAuthToken"),
-            protocols.Contains(2) ? 2 : 1);
+            protocols.Contains(2) ? 2 : 1,
+            firmware);
     }
 
     private static void ReadList<T>(CborReader reader, List<T> target, Func<T> readItem)

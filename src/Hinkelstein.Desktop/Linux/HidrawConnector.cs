@@ -33,9 +33,20 @@ internal sealed class HidrawConnector : ICtapConnector
                 var report = new byte[ReportSize];
                 await device.ReadExactlyAsync(report, stop).AsTask().WaitAsync(stop);
                 return report;
-            });
+            },
+            ReadFirmware(path));
         await transport.OpenAsync(cancellation);
         return await work(transport);
+    }
+
+    // Two folders above the interface lies the USB device with its vendor and release number.
+    private static string? ReadFirmware(string path)
+    {
+        var device = Path.Combine("/sys/class/hidraw", Path.GetFileName(path), "device", "..", "..");
+        var (vendor, release) = (Path.Combine(device, "idVendor"), Path.Combine(device, "bcdDevice"));
+        return File.Exists(vendor) && File.Exists(release) && Convert.ToInt32(File.ReadAllText(vendor).Trim(), 16) == YubiKeyFirmware.UsbVendor
+            ? YubiKeyFirmware.FromUsb(File.ReadAllText(release).Trim())
+            : null;
     }
 
     private static string? FindKey() =>

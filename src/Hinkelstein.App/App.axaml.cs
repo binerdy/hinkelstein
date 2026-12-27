@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Hinkelstein.App.Foundation;
@@ -12,6 +13,9 @@ namespace Hinkelstein.App;
 
 public class App : Application
 {
+    // Phones may throw a view away and ask for a new one, so the app keeps track of the latest.
+    private ContentControl? view;
+
     // Set by the program of each platform before the app starts.
     public static Func<IPlatform>? CreatePlatform { get; set; }
 
@@ -22,8 +26,7 @@ public class App : Application
     private TopLevel? Top => this.ApplicationLifetime switch
     {
         IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
-        ISingleViewApplicationLifetime { MainView: { } view } => TopLevel.GetTopLevel(view),
-        _ => null,
+        _ => TopLevel.GetTopLevel(this.view),
     };
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -40,6 +43,13 @@ public class App : Application
 
     private static MainView CreateView(Workspace workspace) => new() { DataContext = new MainFrame(workspace) };
 
+    private ContentControl ShowIn(Workspace workspace) => this.view = new ContentControl
+    {
+        Content = CreateView(workspace),
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch,
+    };
+
     private void Open(IPlatform platform)
     {
         var workspace = new Workspace(platform, new Files(() => this.Top?.StorageProvider), new SecretClipboard(() => this.Top?.Clipboard));
@@ -52,10 +62,13 @@ public class App : Application
         switch (this.ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
-                desktop.MainWindow = new MainWindow { Content = CreateView(workspace) };
+                desktop.MainWindow = new MainWindow { Content = this.ShowIn(workspace) };
+                break;
+            case IActivityApplicationLifetime activity:
+                activity.MainViewFactory = () => this.ShowIn(workspace);
                 break;
             case ISingleViewApplicationLifetime single:
-                single.MainView = CreateView(workspace);
+                single.MainView = this.ShowIn(workspace);
                 break;
         }
 
@@ -85,14 +98,7 @@ public class App : Application
     private void ShowInNewLanguage(Workspace workspace)
     {
         workspace.Navigator.Start(new SettingsPage(workspace));
-        if (this.Top is Window window)
-        {
-            window.Content = CreateView(workspace);
-        }
-        else if (this.ApplicationLifetime is ISingleViewApplicationLifetime single)
-        {
-            single.MainView = CreateView(workspace);
-        }
+        this.view?.Content = CreateView(workspace);
     }
 
     private void UseTheme(AppTheme theme) => this.RequestedThemeVariant = theme switch

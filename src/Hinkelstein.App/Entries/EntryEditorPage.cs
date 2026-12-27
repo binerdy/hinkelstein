@@ -12,6 +12,7 @@ public sealed partial class EntryEditorPage : Page
     private readonly Workspace workspace;
     private readonly string database;
     private readonly string? id;
+    private string? generated;
 
     public EntryEditorPage(Workspace workspace, string database, string? id, string group)
     {
@@ -20,18 +21,24 @@ public sealed partial class EntryEditorPage : Page
         this.id = id;
         var source = workspace.Open.Databases.Find(database)!;
         this.Groups = source.Groups;
+        this.Rules = new PasswordRules(source.Recipe);
+        this.Rules.PropertyChanged += (_, _) => this.RenewGenerated();
         var draft = id is null ? new EntryDraft { Group = group } : source.Find(id)!;
         this.Kind = KindOption.All.First(option => option.Kind == draft.Kind);
         this.Name = draft.Title;
         this.Group = draft.Group;
         this.UserName = draft.UserName;
-        this.Password = id is null ? this.Generator.Result : draft.Password;
+        this.Password = draft.Password;
         this.Website = draft.Website;
         this.Notes = draft.Notes;
         this.Certificate = draft.Certificate;
         this.PublicKey = draft.PublicKey;
         this.PrivateKey = draft.UseOnly ? string.Empty : draft.PrivateKey;
         this.IsUseOnly = draft.UseOnly;
+        if (id is null)
+        {
+            this.Generate();
+        }
     }
 
     public override string Title => Texts.Get(this.id is null ? "entry.new" : "entry.edit");
@@ -40,7 +47,8 @@ public sealed partial class EntryEditorPage : Page
 
     public IReadOnlyList<string> Groups { get; }
 
-    public GeneratorPanel Generator { get; } = new();
+    // Start with the rules of the database; changes here count for this password only.
+    public PasswordRules Rules { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLogin), nameof(IsCertificate), nameof(IsKeyPair), nameof(HasPassword))]
@@ -59,7 +67,7 @@ public sealed partial class EntryEditorPage : Page
     public partial string Password { get; set; }
 
     [ObservableProperty]
-    public partial bool IsGeneratorOpen { get; set; }
+    public partial bool IsAdvancedOpen { get; set; }
 
     [ObservableProperty]
     public partial string Website { get; set; }
@@ -90,11 +98,21 @@ public sealed partial class EntryEditorPage : Page
     private Entry? StoredEntry => this.workspace.Open.Databases.Find(this.database)?.Find(this.id!);
 
     [RelayCommand]
-    private void UseGenerated()
+    private void Generate()
     {
-        this.Password = this.Generator.Result;
-        this.IsGeneratorOpen = false;
+        if (this.Rules.IsUsable)
+        {
+            this.generated = PasswordGenerator.Generate(this.Rules.Recipe);
+            this.Password = this.generated;
+        }
+        else
+        {
+            this.IsAdvancedOpen = true;
+        }
     }
+
+    [RelayCommand]
+    private void ToggleAdvanced() => this.IsAdvancedOpen = !this.IsAdvancedOpen;
 
     [RelayCommand]
     private Task CreateKeyPairAsync(KeyPairKind kind) => this.workspace.Activity.RunAsync("busy.keyPair", async _ =>
@@ -131,6 +149,15 @@ public sealed partial class EntryEditorPage : Page
                 target.Edit(this.id, this.CreateDraft());
             }
         });
+    }
+
+    // A password the user typed or saved earlier must not vanish because of a changed rule.
+    private void RenewGenerated()
+    {
+        if (this.Password == this.generated && this.Rules.IsUsable)
+        {
+            this.Generate();
+        }
     }
 
     private EntryDraft CreateDraft()

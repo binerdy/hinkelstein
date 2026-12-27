@@ -34,6 +34,8 @@ public sealed partial class SettingsPage : Page
 
     public bool HasShell => this.workspace.Platform.HasShell;
 
+    public bool CanFill => this.workspace.Platform.CanFill;
+
     public bool CanUpdate => this.workspace.Platform.Updater.CanUpdate;
 
     public string Version => AppVersion.Installed;
@@ -77,6 +79,9 @@ public sealed partial class SettingsPage : Page
             this.workspace.Activity.Tell(Texts.Get("saved"));
         }
     }
+
+    [RelayCommand]
+    private void ChooseForFilling() => this.workspace.Platform.ChooseForFilling();
 
     [RelayCommand]
     private Task ChooseBackupFolderAsync() => this.workspace.Activity.RunAsync("busy.backup", async _ =>

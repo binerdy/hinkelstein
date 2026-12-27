@@ -26,13 +26,6 @@ public sealed class PasswordGeneratorTests
     }
 
     [Fact]
-    public void Ten_words_are_strong_enough()
-    {
-        Assert.Equal(10, PasswordGenerator.GeneratePassphrase(10).Split('-').Length);
-        Assert.True(PasswordGenerator.BitsOfPassphrase(10) > PasswordGenerator.StrongBits);
-    }
-
-    [Fact]
     public void Passwords_do_not_repeat() =>
         Assert.Equal(1000, Enumerable.Range(0, 1000).Select(_ => PasswordGenerator.Generate(new PasswordRecipe { Length = 10 })).Distinct().Count());
 }

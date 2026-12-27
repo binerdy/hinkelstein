@@ -8,6 +8,12 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 {
     public event EventHandler? Left;
 
+    public bool IsAway { get; set; }
+
+    public bool CanFill => true;
+
+    public string TouchText => "busy.touch";
+
     public string DataFolder => folder;
 
     public string DeviceName => "Laptop";
@@ -25,6 +31,10 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => yubiKey;
 
     public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult<string?>(null);
+
+    public void ChooseForFilling()
+    {
+    }
 
     public void BringToFront()
     {

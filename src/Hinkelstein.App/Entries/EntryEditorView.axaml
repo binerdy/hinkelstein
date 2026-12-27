@@ -20,33 +20,22 @@
       <TextBlock Text="{f:Text field.password}" IsVisible="{Binding HasPassword}" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasPassword}">
         <TextBox Classes="mono" Text="{Binding Password}" />
-        <ToggleButton Grid.Column="1" IsChecked="{Binding IsGeneratorOpen}" Content="{f:Text generator.title}" CornerRadius="12" MinHeight="44" Padding="16,0" VerticalContentAlignment="Center" />
+        <Button Grid.Column="1" Command="{Binding GenerateCommand}" Content="{f:Text generator.title}" />
       </Grid>
-      <Border Classes="card" IsVisible="{Binding IsGeneratorOpen}">
-        <StackPanel Spacing="12" DataContext="{Binding Generator}">
-          <TextBlock Classes="mono" Text="{Binding Result}" FontSize="17" TextAlignment="Center" />
-          <TextBlock Classes="soft" Classes.danger="{Binding !IsStrong}" Text="{Binding Strength}" TextAlignment="Center" />
-          <CheckBox IsChecked="{Binding IsPassphrase}" Content="{f:Text generator.passphrase}" />
-          <StackPanel IsVisible="{Binding !IsPassphrase}" Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <Slider Minimum="8" Maximum="128" Value="{Binding Length}" TickFrequency="1" IsSnapToTickEnabled="True" />
-              <TextBlock Grid.Column="1" Text="{Binding Length}" VerticalAlignment="Center" Width="32" />
-            </Grid>
-            <CheckBox IsChecked="{Binding HasLetters}" Content="{f:Text generator.letters}" />
-            <CheckBox IsChecked="{Binding HasDigits}" Content="{f:Text generator.digits}" />
-            <CheckBox IsChecked="{Binding HasSymbols}" Content="{f:Text generator.symbols}" />
-            <CheckBox IsChecked="{Binding HasOnlyEasySymbols}" Content="{f:Text generator.easySymbols}" IsEnabled="{Binding HasSymbols}" />
+      <StackPanel IsVisible="{Binding HasPassword}" Spacing="4">
+        <Button Classes="quiet" Command="{Binding ToggleAdvancedCommand}" HorizontalAlignment="Right" Padding="4,0" MinHeight="32">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="{f:Text generator.advanced}" Foreground="{DynamicResource Accent}" FontSize="13" VerticalAlignment="Center" />
+            <Path Classes="icon accent chevron" Classes.open="{Binding IsAdvancedOpen}" Data="{StaticResource IconDown}" />
           </StackPanel>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsPassphrase}">
-            <Slider Minimum="6" Maximum="16" Value="{Binding Words}" TickFrequency="1" IsSnapToTickEnabled="True" />
-            <TextBlock Grid.Column="1" Text="{Binding Words}" VerticalAlignment="Center" Width="32" />
-          </Grid>
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Command="{Binding GenerateCommand}" Content="{f:Text generator.again}" HorizontalAlignment="Stretch" />
-            <Button Grid.Column="1" Classes="primary" Command="{Binding $parent[UserControl].((entries:EntryEditorPage)DataContext).UseGeneratedCommand}" Content="{f:Text generator.use}" HorizontalAlignment="Stretch" />
-          </Grid>
-        </StackPanel>
-      </Border>
+        </Button>
+        <Border Classes="card" IsVisible="{Binding IsAdvancedOpen}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="soft" Text="{f:Text generator.onlyThis}" />
+            <entries:PasswordRulesView DataContext="{Binding Rules}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
 
       <TextBlock Text="{f:Text field.website}" IsVisible="{Binding IsLogin}" />
       <TextBox Text="{Binding Website}" IsVisible="{Binding IsLogin}" PlaceholderText="https://" />

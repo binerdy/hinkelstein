@@ -40,6 +40,14 @@
           <Button Grid.Column="1" Command="{Binding RenameCommand}" Content="{f:Text save}" />
         </Grid>
 
+        <TextBlock Classes="heading" Text="{f:Text generator.rules}" />
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <entries:PasswordRulesView DataContext="{Binding Rules}" />
+            <Button Command="{Binding SaveRulesCommand}" Content="{f:Text save}" />
+          </StackPanel>
+        </Border>
+
         <TextBlock Classes="heading" Text="{f:Text sharing.title}" />
         <Border Classes="card">
           <StackPanel Spacing="8">

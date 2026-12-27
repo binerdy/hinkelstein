@@ -32,11 +32,6 @@ public static class PasswordGenerator
         Math.Clamp(recipe.Length, PasswordRecipe.ShortestPassword, PasswordRecipe.LongestPassword)
         * Math.Log2(SetsOf(recipe).Sum(set => set.Length));
 
-    public static string GeneratePassphrase(int words, string separator = "-") =>
-        string.Join(separator, Enumerable.Range(0, words).Select(_ => WordList.Words[RandomNumberGenerator.GetInt32(WordList.Words.Count)]));
-
-    public static double BitsOfPassphrase(int words) => words * Math.Log2(WordList.Words.Count);
-
     private static List<string> SetsOf(PasswordRecipe recipe)
     {
         List<string> sets =

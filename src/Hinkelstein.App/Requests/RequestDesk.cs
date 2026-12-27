@@ -52,7 +52,7 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDispo
         if (await workspace.Dialogs.AskAsync(Describe(request), cancellation))
         {
             await workspace.Activity.TouchAsync(async stop => answer = await door.UseOnceAsync(
-                vault => ShellDesk.AnswerAsync(request, vault, logins => this.ChooseAsync(logins, stop), TimeProvider.System), stop));
+                vault => ShellDesk.AnswerAsync(request, vault, logins => LoginQuestion.AskAsync(workspace.Dialogs, logins, string.Empty, Texts.Get("allow"), stop), TimeProvider.System), stop));
             workspace.Sync?.NoteChange();
             workspace.Navigator.Current?.Refresh();
         }
@@ -101,16 +101,5 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDispo
             _ => (Texts.Get("request.unknown"), string.Empty),
         };
         return new Question { Title = title, Message = $"{wish}\n\n{Texts.Format("request.purpose", request.Purpose)}".Trim(), Accept = Texts.Get("allow"), Refuse = Texts.Get("refuse") };
-    }
-
-    private async Task<FoundLogin?> ChooseAsync(IReadOnlyList<FoundLogin> logins, CancellationToken cancellation)
-    {
-        var question = new Question
-        {
-            Title = Texts.Get("request.choose"),
-            Choices = [.. logins.Select(login => new Choice(login.Entry.Title, $"{login.Database.Name} · {login.Entry.UserName}", login))],
-            Accept = Texts.Get("allow"),
-        };
-        return await workspace.Dialogs.AskAsync(question, cancellation) ? (FoundLogin)question.Chosen!.Value : null;
     }
 }

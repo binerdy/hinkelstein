@@ -104,6 +104,13 @@ dotnet_diagnostic.S2325.severity = none
 dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.CA1724.severity = none
 
+[src/Hinkelstein.Android/**.cs]
+# Android creates these classes and keeps them for as long as the app lives.
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1812.severity = none
+# The replacements exist only on newer phones, and the old calls keep working everywhere.
+dotnet_diagnostic.CA1422.severity = none
+
 [src/Hinkelstein.Cli/**.cs]
 # Programs and scripts read this output, so it stays English.
 dotnet_diagnostic.CA1303.severity = none

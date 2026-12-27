@@ -11,6 +11,7 @@ internal static partial class WebAuthn
     public const uint NoAttestation = 1;
     public const uint AllTransports = 0;
     public const uint RawHmacSecretSalts = 0x00100000;
+    public const uint TransportUsb = 1;
     public const string PublicKey = "public-key";
     public const string Sha256 = "SHA-256";
 
@@ -227,5 +228,6 @@ internal static partial class WebAuthn
         public byte* LargeBlob;
         public uint LargeBlobStatus;
         public HmacSecretSalt* HmacSecret;
+        public uint UsedTransport;
     }
 }

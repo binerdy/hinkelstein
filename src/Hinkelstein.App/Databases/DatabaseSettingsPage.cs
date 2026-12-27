@@ -16,6 +16,8 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
     [ObservableProperty]
     public partial string Name { get; set; } = workspace.Open.Databases.Find(id)?.Name ?? string.Empty;
 
+    public PasswordRules Rules { get; } = new(workspace.Open.Databases.Find(id)?.Recipe ?? new PasswordRecipe());
+
     [ObservableProperty]
     public partial IReadOnlyList<Friend> Friends { get; private set; } = [];
 
@@ -58,6 +60,19 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
             workspace.Change(vault => vault.Databases.Find(id)!.Rename(this.Name));
             workspace.Activity.Tell(Texts.Get("saved"));
         }
+    }
+
+    [RelayCommand]
+    private void SaveRules()
+    {
+        if (!this.Rules.IsUsable)
+        {
+            workspace.Activity.Warn(this.Rules.Strength);
+            return;
+        }
+
+        workspace.Change(vault => vault.Databases.Find(id)!.UseRecipe(this.Rules.Recipe));
+        workspace.Activity.Tell(Texts.Get("saved"));
     }
 
     [RelayCommand]

@@ -8,4 +8,5 @@ public sealed record KeySlot(
     ReadOnlyMemory<byte> Credential,
     ReadOnlyMemory<byte> PublicKey,
     ReadOnlyMemory<byte> SealedVaultKey,
-    DateTimeOffset AddedAt);
+    DateTimeOffset AddedAt,
+    string? Firmware = null);

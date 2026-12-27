@@ -19,6 +19,7 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Classes="name" Text="{Binding Name}" />
                   <TextBlock Classes="soft" Text="{Binding Added}" />
+                  <TextBlock Classes="soft" Text="{Binding Firmware}" IsVisible="{Binding HasFirmware}" />
                 </StackPanel>
                 <Button Classes="round" Command="{Binding $parent[ItemsControl].((keys:SecurityKeysPage)DataContext).RenameCommand}" Grid.Column="2" CommandParameter="{Binding}" ToolTip.Tip="{f:Text keys.rename}" AutomationProperties.Name="{f:Text keys.rename}"><Path Classes="icon soft" Data="{StaticResource IconEdit}" /></Button>
                 <Button Classes="round" Command="{Binding $parent[ItemsControl].((keys:SecurityKeysPage)DataContext).RotateCommand}" Grid.Column="3" CommandParameter="{Binding}" ToolTip.Tip="{f:Text keys.rotateShort}" AutomationProperties.Name="{f:Text keys.rotateShort}"><Path Classes="icon soft" Data="{StaticResource IconRefresh}" /></Button>

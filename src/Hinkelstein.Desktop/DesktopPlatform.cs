@@ -27,6 +27,8 @@ internal sealed class DesktopPlatform : IPlatform
 
     public event EventHandler? Left;
 
+    public bool IsAway { get; private set; }
+
     public string DataFolder => DesktopFolders.Data;
 
     public string DeviceName => Environment.MachineName;
@@ -34,6 +36,10 @@ internal sealed class DesktopPlatform : IPlatform
     public IDeviceProtection Protection { get; } = OperatingSystem.IsWindows() ? new WindowsProtection() : new OwnerOnlyProtection(DesktopFolders.Data);
 
     public bool HasShell => true;
+
+    public bool CanFill => false;
+
+    public string TouchText => "busy.touch";
 
     public bool CanScanCodes => false;
 
@@ -60,12 +66,21 @@ internal sealed class DesktopPlatform : IPlatform
         }
     }
 
+    public void ChooseForFilling()
+    {
+    }
+
     [SupportedOSPlatform("windows")]
     private void WatchScreenLock() => SystemEvents.SessionSwitch += (_, change) =>
     {
         if (change.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
         {
+            this.IsAway = true;
             Dispatcher.UIThread.Post(() => this.Left?.Invoke(this, EventArgs.Empty));
+        }
+        else if (change.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+        {
+            this.IsAway = false;
         }
     };
 }

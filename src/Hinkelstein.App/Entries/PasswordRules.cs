@@ -1,82 +1,70 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+﻿using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.App.Entries;
 
-public sealed partial class GeneratorPanel : ObservableObject
+public sealed partial class PasswordRules : ObservableObject
 {
-    private const string AllSymbols = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
-    private const string EasySymbols = "!#%+-_=?.";
-    private const int DefaultWords = 10;
+    public PasswordRules(PasswordRecipe recipe)
+    {
+        this.Length = recipe.Length.ToString(CultureInfo.CurrentCulture);
+        this.HasLetters = recipe.UseLowerCase || recipe.UseUpperCase;
+        this.HasDigits = recipe.UseDigits;
+        this.HasSymbols = recipe.Symbols.Length > 0;
+        this.HasOnlyEasySymbols = recipe.Symbols == PasswordRecipe.EasySymbols;
+    }
 
-    public GeneratorPanel() => this.Generate();
+    // Text instead of a number, because a half-typed number is not a length yet.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUsable), nameof(IsStrong), nameof(Strength))]
+    public partial string Length { get; set; }
 
     [ObservableProperty]
-    public partial bool IsPassphrase { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsUsable), nameof(IsStrong), nameof(Strength))]
+    public partial bool HasLetters { get; set; }
 
     [ObservableProperty]
-    public partial int Length { get; set; } = new PasswordRecipe().Length;
+    [NotifyPropertyChangedFor(nameof(IsUsable), nameof(IsStrong), nameof(Strength))]
+    public partial bool HasDigits { get; set; }
 
     [ObservableProperty]
-    public partial int Words { get; set; } = DefaultWords;
+    [NotifyPropertyChangedFor(nameof(IsUsable), nameof(IsStrong), nameof(Strength))]
+    public partial bool HasSymbols { get; set; }
 
     [ObservableProperty]
-    public partial bool HasLetters { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool HasDigits { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool HasSymbols { get; set; } = true;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStrong), nameof(Strength))]
     public partial bool HasOnlyEasySymbols { get; set; }
 
-    [ObservableProperty]
-    public partial string Result { get; private set; } = string.Empty;
+    public bool IsUsable => this.HasUsableLength && (this.HasLetters || this.HasDigits || this.HasSymbols);
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(IsStrong))]
-    public partial double Bits { get; private set; }
+    public bool IsStrong => this.IsUsable && this.Bits >= PasswordGenerator.StrongBits;
 
-    public bool IsStrong => this.Bits >= PasswordGenerator.StrongBits;
-
-    public string Strength => Texts.Format(this.IsStrong ? "generator.strong" : "generator.weak", (int)this.Bits);
-
-    private PasswordRecipe Recipe => new()
+    public string Strength => this switch
     {
-        Length = this.Length,
+        { HasUsableLength: false } => Texts.Format("generator.range", PasswordRecipe.ShortestPassword, PasswordRecipe.LongestPassword),
+        { IsUsable: false } => Texts.Get("generator.empty"),
+        _ => Texts.Format(this.IsStrong ? "generator.strong" : "generator.weak", (int)this.Bits),
+    };
+
+    public PasswordRecipe Recipe => new()
+    {
+        Length = this.LengthNumber,
         UseUpperCase = this.HasLetters,
-        UseLowerCase = this.HasLetters || !(this.HasDigits || this.HasSymbols),
+        UseLowerCase = this.HasLetters,
         UseDigits = this.HasDigits,
         Symbols = (this.HasSymbols, this.HasOnlyEasySymbols) switch
         {
             (false, _) => string.Empty,
-            (true, true) => EasySymbols,
-            _ => AllSymbols,
+            (true, true) => PasswordRecipe.EasySymbols,
+            _ => PasswordRecipe.AllSymbols,
         },
     };
 
-    [RelayCommand]
-    public void Generate()
-    {
-        this.Result = this.IsPassphrase ? PasswordGenerator.GeneratePassphrase(this.Words) : PasswordGenerator.Generate(this.Recipe);
-        this.Bits = this.IsPassphrase ? PasswordGenerator.BitsOfPassphrase(this.Words) : PasswordGenerator.BitsOf(this.Recipe);
-    }
+    private double Bits => PasswordGenerator.BitsOf(this.Recipe);
 
-    partial void OnIsPassphraseChanged(bool value) => this.Generate();
+    private int LengthNumber => int.TryParse(this.Length, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.CurrentCulture, out var length) ? length : 0;
 
-    partial void OnLengthChanged(int value) => this.Generate();
-
-    partial void OnWordsChanged(int value) => this.Generate();
-
-    partial void OnHasLettersChanged(bool value) => this.Generate();
-
-    partial void OnHasDigitsChanged(bool value) => this.Generate();
-
-    partial void OnHasSymbolsChanged(bool value) => this.Generate();
-
-    partial void OnHasOnlyEasySymbolsChanged(bool value) => this.Generate();
+    private bool HasUsableLength => this.LengthNumber is >= PasswordRecipe.ShortestPassword and <= PasswordRecipe.LongestPassword;
 }

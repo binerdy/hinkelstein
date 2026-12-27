@@ -60,30 +60,6 @@
       </Border>
     </Grid>
 
-    <Border Classes="card" VerticalAlignment="Bottom" HorizontalAlignment="Center" MaxWidth="560" Margin="16,16,16,96" Padding="16,6,6,6" BoxShadow="0 8 32 0 #30000000" IsVisible="{Binding Activity.HasNotice}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBlock Classes.danger="{Binding Activity.IsProblem}" Text="{Binding Activity.Notice}" VerticalAlignment="Center" />
-        <Button Classes="round" Command="{Binding Activity.CloseNoticeCommand}" Grid.Column="1" ToolTip.Tip="{f:Text close}" AutomationProperties.Name="{f:Text close}"><Path Classes="icon soft" Data="{StaticResource IconClose}" /></Button>
-      </Grid>
-    </Border>
-
-    <Border Background="{DynamicResource Shade}" IsVisible="{Binding Activity.IsBusy}">
-      <Border Classes="card" VerticalAlignment="Center" HorizontalAlignment="Center" Width="300" Padding="24">
-        <StackPanel Spacing="18">
-          <Path Classes="icon accent" Data="{StaticResource IconTouch}" Width="56" Height="56" Stretch="Uniform" />
-          <TextBlock Text="{Binding Activity.Busy}" TextAlignment="Center" />
-          <ProgressBar IsIndeterminate="True" />
-          <Button Command="{Binding Activity.CancelCommand}" Content="{f:Text cancel}" HorizontalAlignment="Stretch" />
-        </StackPanel>
-      </Border>
-    </Border>
-
-    <Border Background="{DynamicResource Shade}" IsVisible="{Binding Dialogs.Current, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ContentControl Content="{Binding Dialogs.Current}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16">
-        <ContentControl.ContentTemplate>
-          <DataTemplate x:DataType="f:Question"><f:QuestionView /></DataTemplate>
-        </ContentControl.ContentTemplate>
-      </ContentControl>
-    </Border>
+    <frame:Overlays />
   </Panel>
 </UserControl>

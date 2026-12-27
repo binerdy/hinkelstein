@@ -18,7 +18,7 @@ internal static class KeySlots
         var credential = await securityKey.CreateCredentialAsync(name, alreadyEnrolled, cancellation).ConfigureAwait(false);
         using var answer = await securityKey.DeriveSecretAsync([credential], salt, cancellation).ConfigureAwait(false);
         using var slotKey = SlotKey.FromYubiKey(answer.Secret);
-        return new KeySlot(Database.NewId(), name.Trim(), KeySlotKind.YubiKey, credential, slotKey.PublicKey, default, time.GetUtcNow());
+        return new KeySlot(Database.NewId(), name.Trim(), KeySlotKind.YubiKey, credential, slotKey.PublicKey, default, time.GetUtcNow(), answer.Firmware);
     }
 
     public static (KeySlot Slot, string Code) CreateRecoveryCode(TimeProvider time)

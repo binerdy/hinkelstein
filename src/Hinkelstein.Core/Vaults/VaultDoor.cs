@@ -9,8 +9,12 @@ public sealed class VaultDoor(Vault vault, ISecurityKey securityKey) : IDisposab
 
     public OpenVault? Open { get; private set; }
 
-    public async Task<OpenVault> UnlockAsync(CancellationToken cancellation) =>
-        this.Enter(await vault.UnlockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(false));
+    public async Task<OpenVault> UnlockAsync(CancellationToken cancellation)
+    {
+        var opened = await vault.UnlockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(false);
+        opened.Keys.NoteFirmware();
+        return this.Enter(opened);
+    }
 
     public OpenVault Enter(OpenVault opened)
     {

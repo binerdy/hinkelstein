@@ -1,6 +1,7 @@
 ﻿using Avalonia.Threading;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
+using Hinkelstein.App.Requests;
 using Hinkelstein.Core.Filling;
 using Hinkelstein.Core.Passwords;
 
@@ -23,18 +24,6 @@ internal sealed class TypingDesk : IDisposable
     }
 
     public void Dispose() => this.hotKey.Dispose();
-
-    private static async Task<FoundLogin?> ChooseAsync(Workspace workspace, IReadOnlyList<FoundLogin> logins, CancellationToken cancellation)
-    {
-        var question = new Question
-        {
-            Title = Texts.Get("request.choose"),
-            InputLabel = Texts.Get("search"),
-            Choices = [.. logins.Select(login => new Choice(login.Entry.Title, $"{login.Database.Name} · {login.Entry.UserName}", login))],
-            Accept = Texts.Get("typing.title"),
-        };
-        return await workspace.Dialogs.AskAsync(question, cancellation) ? (FoundLogin)question.Chosen!.Value : null;
-    }
 
     private async Task TypeAsync(TargetWindow? target)
     {
@@ -59,7 +48,7 @@ internal sealed class TypingDesk : IDisposable
         await this.workspace.Activity.TouchAsync(cancellation => door.UseOnceAsync(
             async vault =>
             {
-                if (await ChooseAsync(this.workspace, LoginFinder.All(vault), cancellation) is not { } login)
+                if (await LoginQuestion.AskAsync(this.workspace.Dialogs, LoginFinder.All(vault), string.Empty, Texts.Get("typing.title"), cancellation) is not { } login)
                 {
                     return false;
                 }

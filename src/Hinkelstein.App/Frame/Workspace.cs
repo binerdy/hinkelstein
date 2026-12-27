@@ -25,6 +25,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public Workspace(IPlatform platform, Files files, SecretClipboard clipboard)
     {
         this.Platform = platform;
+        this.Activity = new Activity(platform.TouchText);
         this.Files = files;
         this.Clipboard = clipboard;
         this.Settings = new SettingsFile(platform.DataFolder);
@@ -33,6 +34,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.idleLock = new IdleLock(() => TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes), this.LockWhenUnattended);
         this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
         platform.Left += (_, _) => this.LockWhenUnattended();
+        this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
 
     public event EventHandler? VaultChanged;
@@ -53,7 +55,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public Dialogs Dialogs { get; } = new();
 
-    public Activity Activity { get; } = new();
+    public Activity Activity { get; }
 
     public VaultDoor? Door { get; private set; }
 
@@ -100,7 +102,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public async Task UnlockAsync()
     {
-        if (await this.Activity.TouchAsync(async cancellation => await this.Door!.UnlockAsync(cancellation)))
+        if (await this.Activity.TouchAsync(async cancellation => await this.Door!.UnlockAsync(cancellation)) && this.IsOpen)
         {
             this.Enter(isByRecoveryCode: false);
         }
@@ -110,7 +112,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         var isDone = await this.Activity.RunAsync("busy.open", async cancellation =>
             this.Door!.Enter(await this.Door.Vault.UnlockAsync(new RecoveryCodeOpener(recoveryCode), cancellation)));
-        if (isDone)
+        if (isDone && this.IsOpen)
         {
             this.Enter(isByRecoveryCode: true);
         }
@@ -254,6 +256,14 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         }
 
         this.Navigator.Current?.Refresh();
+    }
+
+    private void LockIfUserLeftMeanwhile()
+    {
+        if (this.Platform.IsAway)
+        {
+            this.LockWhenUnattended();
+        }
     }
 
     private void LockWhenUnattended()

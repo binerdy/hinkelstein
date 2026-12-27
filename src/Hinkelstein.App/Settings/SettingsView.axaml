@@ -51,6 +51,14 @@
         </StackPanel>
       </Border>
 
+      <TextBlock Classes="heading" Text="{f:Text fill.title}" IsVisible="{Binding CanFill}" />
+      <Border Classes="card" IsVisible="{Binding CanFill}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="soft" Text="{f:Text fill.help}" />
+          <Button Command="{Binding ChooseForFillingCommand}" Content="{f:Text fill.choose}" />
+        </StackPanel>
+      </Border>
+
       <TextBlock Classes="heading" Text="{f:Text settings.version}" />
       <Border Classes="card">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

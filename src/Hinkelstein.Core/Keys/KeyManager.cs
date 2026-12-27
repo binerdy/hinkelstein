@@ -38,6 +38,16 @@ public sealed class KeyManager
     public void Rename(string slotId, string name) =>
         this.session.ReplaceLock(this.Slots.Select(slot => slot.Id == slotId ? slot with { Name = name.Trim() } : slot));
 
+    // Keys added where their version could not be read get it as soon as they are used elsewhere.
+    public void NoteFirmware()
+    {
+        var (slotId, firmware) = this.session.OpenedBy;
+        if (firmware is not null && this.YubiKeys.Any(slot => slot.Id == slotId && slot.Firmware is null))
+        {
+            this.session.ReplaceLock(this.Slots.Select(slot => slot.Id == slotId ? slot with { Firmware = firmware } : slot));
+        }
+    }
+
     // Whoever holds the removed key may also hold an old copy of the vault, so everything written from now on uses new keys.
     public void Remove(string slotId, Confirmation confirmation)
     {

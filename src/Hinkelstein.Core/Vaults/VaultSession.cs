@@ -26,6 +26,8 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public PersonIdentity Person { get; private set; } = null!;
 
+    public (string Slot, string? Firmware) OpenedBy { get; init; }
+
     public bool IsOutdated => this.lockVersion != vault.Lock.Version;
 
     public IReadOnlyCollection<Database> Databases => this.databases.Values;
@@ -108,7 +110,8 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public async Task<Confirmation> ConfirmAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        using var keys = await vault.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
+        var (keys, _) = await vault.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
+        keys.Dispose();
         return new Confirmation();
     }
 

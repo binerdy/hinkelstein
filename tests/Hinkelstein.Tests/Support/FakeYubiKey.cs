@@ -8,6 +8,8 @@ internal sealed class FakeYubiKey : ISecurityKey
 {
     private readonly Dictionary<string, byte[]> credentials = [];
 
+    public string? Firmware { get; set; } = "5.2.7";
+
     public int Touches { get; private set; }
 
     public Task<ReadOnlyMemory<byte>> CreateCredentialAsync(
@@ -32,7 +34,7 @@ internal sealed class FakeYubiKey : ISecurityKey
         {
             if (this.credentials.TryGetValue(Convert.ToHexString(credential.Span), out var secret))
             {
-                return Task.FromResult(new SecurityKeySecret(credential, SecretBytes.CopyOf(HMACSHA256.HashData(secret, salt.Span))));
+                return Task.FromResult(new SecurityKeySecret(credential, SecretBytes.CopyOf(HMACSHA256.HashData(secret, salt.Span)), this.Firmware));
             }
         }
 

@@ -122,7 +122,8 @@ internal sealed class WindowsSecurityKey(Func<nint> window) : ISecurityKey
 
                     return new SecurityKeySecret(
                         new ReadOnlySpan<byte>(assertion->Credential.Id, (int)assertion->Credential.IdLength).ToArray(),
-                        SecretBytes.TakeOver(new Span<byte>(assertion->HmacSecret->First, (int)assertion->HmacSecret->FirstLength)));
+                        SecretBytes.TakeOver(new Span<byte>(assertion->HmacSecret->First, (int)assertion->HmacSecret->FirstLength)),
+                        assertion->Version >= 4 && assertion->UsedTransport == WebAuthn.TransportUsb ? PluggedYubiKey.ReadFirmware() : null);
                 }
                 finally
                 {

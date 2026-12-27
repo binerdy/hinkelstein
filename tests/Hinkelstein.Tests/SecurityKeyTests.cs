@@ -93,6 +93,22 @@ public sealed class SecurityKeyTests
         Assert.Equal(message, await transport.ExchangeAsync(message, default));
     }
 
+    [Theory]
+    [InlineData("0527", "5.2.7")]
+    [InlineData("5.43", "5.4.3")]
+    [InlineData("0100", null)]
+    [InlineData("", null)]
+    public void The_USB_release_number_tells_the_firmware(string release, string? firmware) => Assert.Equal(firmware, YubiKeyFirmware.FromUsb(release));
+
+    [Fact]
+    public void FIDO2_and_NFC_tell_the_firmware_too()
+    {
+        Assert.Equal("5.4.3", YubiKeyFirmware.FromFido(0x050403));
+        Assert.Null(YubiKeyFirmware.FromFido(20260101));
+        Assert.Equal("5.2.7", YubiKeyFirmware.FromGreeting("Virtual mgr - FW version 5.2.7"u8));
+        Assert.Null(YubiKeyFirmware.FromGreeting(default));
+    }
+
     private static CtapSecurityKey KeyWithPin(SoftwareSecurityKey device, string pin) =>
         new(device, new ScriptedPrompt([.. Enumerable.Repeat(pin, 20)]));
 

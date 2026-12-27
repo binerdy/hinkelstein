@@ -14,6 +14,8 @@ internal sealed class SoftwareSecurityKey(int pinProtocol, string pin) : ICtapTr
 
     public int Attempts { get; private set; } = 8;
 
+    public string? Firmware => "5.2.7";
+
     public Task<T> WithKeyAsync<T>(Func<ICtapTransport, Task<T>> work, CancellationToken cancellation) => work(this);
 
     public Task<byte[]> ExchangeAsync(ReadOnlyMemory<byte> command, CancellationToken cancellation)

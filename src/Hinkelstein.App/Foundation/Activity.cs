@@ -11,7 +11,7 @@ using Hinkelstein.Core.Vaults;
 namespace Hinkelstein.App.Foundation;
 
 // Runs work the user has to wait for and tells in plain words how it went.
-public sealed partial class Activity : ObservableObject
+public sealed partial class Activity(string touchText) : ObservableObject
 {
     private static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(5);
 
@@ -32,7 +32,7 @@ public sealed partial class Activity : ObservableObject
 
     public bool HasNotice => this.Notice.Length > 0;
 
-    public Task<bool> TouchAsync(Func<CancellationToken, Task> work) => this.RunAsync("busy.touch", work);
+    public Task<bool> TouchAsync(Func<CancellationToken, Task> work) => this.RunAsync(touchText, work);
 
     public async Task<bool> RunAsync(string busyText, Func<CancellationToken, Task> work)
     {

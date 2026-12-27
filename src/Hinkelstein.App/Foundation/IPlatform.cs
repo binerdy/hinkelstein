@@ -9,6 +9,9 @@ public interface IPlatform
     // The user left the app or locked the screen.
     event EventHandler? Left;
 
+    // The user has left and not come back yet.
+    bool IsAway { get; }
+
     string DataFolder { get; }
 
     string DeviceName { get; }
@@ -17,6 +20,12 @@ public interface IPlatform
 
     // Only computers run programs that ask for passwords.
     bool HasShell { get; }
+
+    // Only phones offer to fill logins into other apps.
+    bool CanFill { get; }
+
+    // Key of the text that says how to confirm with the YubiKey here.
+    string TouchText { get; }
 
     bool CanScanCodes { get; }
 
@@ -27,4 +36,7 @@ public interface IPlatform
     Task<string?> ScanCodeAsync(CancellationToken cancellation);
 
     void BringToFront();
+
+    // Opens the settings of the phone where Hinkelstein is chosen for filling.
+    void ChooseForFilling();
 }

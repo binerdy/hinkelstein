@@ -16,6 +16,8 @@ public sealed class Database : IDisposable
     private const string UseRecordKind = "use";
     private const string AttachmentKind = "attachment";
     private const string PersonKind = "person";
+    private const string Yes = "yes";
+    private const string No = "no";
 
     private readonly string me;
 
@@ -35,6 +37,24 @@ public sealed class Database : IDisposable
 
     public string Name => this.Records.Book.Find(this.Id)?["name"] ?? string.Empty;
 
+    // The rules for new passwords in this database.
+    public PasswordRecipe Recipe
+    {
+        get
+        {
+            var info = this.Records.Book.Find(this.Id);
+            var usual = new PasswordRecipe();
+            return new PasswordRecipe
+            {
+                Length = int.TryParse(info?["passwordLength"], NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : usual.Length,
+                UseUpperCase = info?["passwordUpperCase"] != No,
+                UseLowerCase = info?["passwordLowerCase"] != No,
+                UseDigits = info?["passwordDigits"] != No,
+                Symbols = info?["passwordSymbols"] ?? usual.Symbols,
+            };
+        }
+    }
+
     public bool IsShared => this.Members.Current.Count > 0;
 
     public IReadOnlyList<Entry> Entries => [.. this.AllEntries().Where(entry => !entry.IsInRecycleBin)];
@@ -53,6 +73,15 @@ public sealed class Database : IDisposable
     internal RecordDatabase Records { get; }
 
     public void Rename(string name) => this.Records.Write(this.Id, InfoKind, ("name", name.Trim()));
+
+    public void UseRecipe(PasswordRecipe recipe) => this.Records.Write(
+        this.Id,
+        InfoKind,
+        ("passwordLength", recipe.Length.ToString(CultureInfo.InvariantCulture)),
+        ("passwordUpperCase", recipe.UseUpperCase ? Yes : No),
+        ("passwordLowerCase", recipe.UseLowerCase ? Yes : No),
+        ("passwordDigits", recipe.UseDigits ? Yes : No),
+        ("passwordSymbols", recipe.Symbols));
 
     public Entry? Find(string entry) => this.AllEntries().FirstOrDefault(candidate => candidate.Id == entry);
 
