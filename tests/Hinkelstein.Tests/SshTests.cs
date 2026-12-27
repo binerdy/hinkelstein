@@ -25,7 +25,7 @@ public sealed class SshTests
         using var obelix = await TestPerson.WithNewVault("Obelix");
         var pair = KeyPair.Create(kind);
         obelix.Open.Databases.Create("dev").Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "server", PrivateKey = pair.PrivateKey, UseOnly = true });
-        var name = $"hinkelstein-test-{Guid.NewGuid():N}";
+        var name = $"hink-{Guid.NewGuid():N}";
         var approval = new AlwaysYes(obelix);
         await using var agent = new SshAgent(approval, name);
         agent.Start();

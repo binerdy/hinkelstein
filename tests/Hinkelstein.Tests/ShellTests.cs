@@ -126,7 +126,7 @@ public sealed class ShellTests
         obelix.Open.Databases.Create("dev").Add(new EntryDraft { Title = "api", Password = "s3cret" });
         using var door = new VaultDoor(obelix.Vault, obelix.YubiKey);
         door.Enter(obelix.Open);
-        var name = $"hinkelstein-test-{Guid.NewGuid():N}";
+        var name = $"hink-{Guid.NewGuid():N}";
         await using var hub = new ShellHub((request, cancellation) => door.UseOnceAsync(vault => Ask(vault, request), cancellation), name);
         hub.Start();
         var touches = obelix.YubiKey.Touches;
