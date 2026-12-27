@@ -86,6 +86,26 @@ internal sealed partial class OneTimeFile : IAsyncDisposable
             throw new IOException("The one-time file could not be created.");
         }
 
-        return Task.Run(() => File.WriteAllBytes(this.Path, this.content), CancellationToken.None);
+        return Task.Run(this.ServeFifo, CancellationToken.None);
+    }
+
+    // Opening waits for a reader. Whoever opens the file after the first one would wait forever, so it has to go.
+    private void ServeFifo()
+    {
+        var isRead = false;
+        while (!isRead)
+        {
+            try
+            {
+                using var fifo = new FileStream(this.Path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
+                fifo.Write(this.content);
+                File.Delete(this.Path);
+                isRead = true;
+            }
+            catch (IOException) when (File.Exists(this.Path))
+            {
+                isRead = false;
+            }
+        }
     }
 }
