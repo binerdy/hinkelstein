@@ -1,0 +1,132 @@
+﻿using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Hinkelstein.Core.Updates;
+using Hinkelstein.Tests.Support;
+
+namespace Hinkelstein.Tests;
+
+public sealed class UpdateTests : IDisposable
+{
+    private const string Purpose = "hinkelstein-release";
+
+    private readonly SoftwareSshKey sshKey = new();
+    private readonly byte[] secret = RandomNumberGenerator.GetBytes(32);
+    private readonly string folder = Directory.CreateTempSubdirectory("hinkelstein-updates").FullName;
+    private readonly Dictionary<string, byte[]> website = [];
+
+    [Fact]
+    public async Task A_signed_newer_release_is_offered_and_downloaded()
+    {
+        await this.Publish("2026-12-27.18");
+        var finder = this.Finder();
+
+        var release = await finder.FindNewerAsync("2026-12-27.17", default);
+        await finder.DownloadAsync(release!, "app.zip", this.folder, default);
+
+        Assert.Equal("the app", await File.ReadAllTextAsync(Path.Combine(this.folder, "app.zip"), TestContext.Current.CancellationToken));
+        Assert.Null(await finder.FindNewerAsync("2026-12-27.18", default));
+        Assert.Null(await finder.FindNewerAsync("2027-01-01.1", default));
+    }
+
+    [Fact]
+    public async Task A_changed_description_a_missing_touch_or_one_wrong_signature_is_refused()
+    {
+        await this.Publish("2026-12-27.18");
+        var genuine = this.website["release.json"];
+
+        this.website["release.json"] = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(genuine).Replace("2026-12-27.18", "2030-12-27.18", StringComparison.Ordinal));
+        await this.IsRefused();
+
+        this.website["release.json"] = genuine;
+        this.website["release.json.sig"] = Encoding.ASCII.GetBytes(this.sshKey.Sign(genuine, Purpose, flags: 0));
+        await this.IsRefused();
+        this.website["release.json.sig"] = Encoding.ASCII.GetBytes(this.sshKey.Sign(genuine, "file"));
+        await this.IsRefused();
+        using var stranger = new SoftwareSshKey();
+        this.website["release.json.sig"] = Encoding.ASCII.GetBytes(stranger.Sign(genuine, Purpose));
+        await this.IsRefused();
+
+        this.website["release.json.sig"] = Encoding.ASCII.GetBytes(this.sshKey.Sign(genuine, Purpose));
+        this.website["release.json.pqsig"] = ReleaseSigner.Sign(genuine, RandomNumberGenerator.GetBytes(32));
+        await this.IsRefused();
+        this.website["release.json.sig"] = "nonsense"u8.ToArray();
+        await this.IsRefused();
+    }
+
+    [Fact]
+    public async Task A_swapped_download_is_deleted()
+    {
+        await this.Publish("2026-12-27.18");
+        var finder = this.Finder();
+        var release = await finder.FindNewerAsync("2026-12-27.17", default);
+        this.website["app.zip"] = "malware"u8.ToArray();
+
+        await Assert.ThrowsAsync<UpdateException>(() => finder.DownloadAsync(release!, "app.zip", this.folder, default));
+
+        Assert.Empty(Directory.EnumerateFiles(this.folder, "app.zip"));
+    }
+
+    [Fact]
+    public async Task Without_known_signers_nothing_is_updated()
+    {
+        await this.Publish("2026-12-27.18");
+        using var http = new HttpClient(new Website(this.website));
+        Assert.Null(await new UpdateFinder(http, new Uri("https://releases.example/", UriKind.Absolute), ReleaseSigner.ReadAll("# none yet\n")).FindNewerAsync("2026-12-27.17", default));
+    }
+
+    [Fact]
+    public void The_real_ssh_keygen_accepts_the_same_signatures_as_we_do()
+    {
+        var keygen = Path.Combine(Environment.SystemDirectory, "OpenSSH", "ssh-keygen.exe");
+        Assert.SkipUnless(File.Exists(keygen), "OpenSSH for Windows is not installed.");
+        File.WriteAllText(Path.Combine(this.folder, "message.sig"), this.sshKey.Sign("hello"u8.ToArray(), Purpose));
+        File.WriteAllText(Path.Combine(this.folder, "allowed"), $"dev sk-ecdsa-sha2-nistp256@openssh.com {Convert.ToBase64String(this.sshKey.PrintPublicKey())}\n");
+
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(keygen, $"-Y verify -f allowed -I dev -n {Purpose} -s message.sig")
+        {
+            WorkingDirectory = this.folder,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+        })!;
+        process.StandardInput.Write("hello");
+        process.StandardInput.Close();
+
+        Assert.True(process.WaitForExit(20_000));
+        Assert.True(process.ExitCode == 0, process.StandardError.ReadToEnd() + process.StandardOutput.ReadToEnd());
+    }
+
+    public void Dispose()
+    {
+        this.sshKey.Dispose();
+        Directory.Delete(this.folder, recursive: true);
+    }
+
+    private async Task Publish(string version)
+    {
+        await File.WriteAllTextAsync(Path.Combine(this.folder, "app.zip"), "the app");
+        var manifest = (await ReleaseManifest.DescribeAsync(version, this.folder, default)).Print();
+        File.Delete(Path.Combine(this.folder, "app.zip"));
+        this.website["app.zip"] = "the app"u8.ToArray();
+        this.website["release.json"] = manifest;
+        this.website["release.json.sig"] = Encoding.ASCII.GetBytes(this.sshKey.Sign(manifest, Purpose));
+        this.website["release.json.pqsig"] = ReleaseSigner.Sign(manifest, this.secret);
+    }
+
+    private UpdateFinder Finder()
+    {
+        var signers = ReleaseSigner.ReadAll($"{Convert.ToBase64String(this.sshKey.PrintPublicKey())} {Convert.ToBase64String(ReleaseSigner.PublicKeyOf(this.secret))}");
+        return new UpdateFinder(new HttpClient(new Website(this.website)), new Uri("https://releases.example/", UriKind.Absolute), signers);
+    }
+
+    private Task<UpdateException> IsRefused() => Assert.ThrowsAsync<UpdateException>(() => this.Finder().FindNewerAsync("2026-12-27.17", default));
+
+    private sealed class Website(Dictionary<string, byte[]> files) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(files.TryGetValue(request.RequestUri!.AbsolutePath.TrimStart('/'), out var content)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(content) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+}
