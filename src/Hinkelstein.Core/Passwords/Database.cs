@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Hinkelstein.Core.Foundation.Cryptography;
 using Hinkelstein.Core.Foundation.Records;
 using Hinkelstein.Core.Foundation.Storage;
@@ -8,14 +9,15 @@ using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.Core.Passwords;
 
-public sealed class Database : IDisposable
+public sealed partial class Database : IDisposable
 {
     public const int LargestAttachment = 100 * 1024 * 1024;
 
-    private const string InfoKind = "database";
-    private const string UseRecordKind = "use";
-    private const string AttachmentKind = "attachment";
-    private const string PersonKind = "person";
+    internal const string InfoKind = "database";
+    internal const string UseRecordKind = "use";
+    internal const string AttachmentKind = "attachment";
+    internal const string PersonKind = "person";
+
     private const string Yes = "yes";
     private const string No = "no";
 
@@ -25,7 +27,7 @@ public sealed class Database : IDisposable
     {
         this.Owner = owner;
         this.me = own.Identity.Person;
-        this.Records = new RecordDatabase(files, keys, own.Identity, own.Clock, this.IsAllowed);
+        this.Records = new RecordDatabase(files, keys, own.Identity, own.Clock, new DatabaseRights(files.Id, owner, this.me, own.Clock));
         this.Members = new Members(this.Records);
     }
 
@@ -35,14 +37,14 @@ public sealed class Database : IDisposable
 
     public bool IsMine => this.Owner == this.me;
 
-    public string Name => this.Records.Book.Find(this.Id)?["name"] ?? string.Empty;
+    public string Name => this.Records.Book.Find(InfoKind, this.Id)?["name"] ?? string.Empty;
 
     // The rules for new passwords in this database.
     public PasswordRecipe Recipe
     {
         get
         {
-            var info = this.Records.Book.Find(this.Id);
+            var info = this.Records.Book.Find(InfoKind, this.Id);
             var usual = new PasswordRecipe();
             return new PasswordRecipe
             {
@@ -104,13 +106,23 @@ public sealed class Database : IDisposable
     {
         confirmation.Use();
         var entries = this.RecycleBin.Select(entry => entry.Id).ToHashSet();
-        var attachments = this.Records.Book.OfKind(AttachmentKind).Where(record => entries.Contains(record["entry"]!)).Select(record => record.Id);
-        var uses = this.Records.Book.OfKind(UseRecordKind).Where(use => entries.Contains(use["entry"]!)).Select(use => use.Id);
-        this.Records.Purge([.. entries, .. attachments, .. uses]);
+        var attachments = this.Records.Book.OfKind(AttachmentKind).Where(record => entries.Contains(record["entry"] ?? string.Empty)).Select(record => record.Id);
+        var uses = this.Records.Book.OfKind(UseRecordKind).Where(use => entries.Contains(use["entry"] ?? string.Empty)).Select(use => use.Id);
+        this.Records.Purge(
+            [
+                .. entries.Select(entry => new RecordKey(Entry.RecordKind, entry)),
+                .. attachments.Select(attachment => new RecordKey(AttachmentKind, attachment)),
+                .. uses.Select(use => new RecordKey(UseRecordKind, use)),
+            ]);
     }
 
-    public void NoteUse(string entry, UseKind kind) =>
-        this.Records.Write(NewId(), UseRecordKind, ("entry", entry), ("use", kind.ToString()));
+    public void NoteUse(string entry, UseKind kind)
+    {
+        if (this.Records.CanWrite)
+        {
+            this.Records.Write(NewId(), UseRecordKind, ("entry", entry), ("use", kind.ToString()));
+        }
+    }
 
     public IReadOnlyList<EntryUse> UsesOf(string entry) =>
         [.. this.Records.Book.OfKind(UseRecordKind)
@@ -124,7 +136,7 @@ public sealed class Database : IDisposable
                 this.NameOf(use.Author)))];
 
     public IReadOnlyList<EntryEdit> HistoryOf(string entry) =>
-        [.. (this.Records.Book.Find(entry)?.Fields ?? new Dictionary<string, Field>())
+        [.. (this.Records.Book.Find(Entry.RecordKind, entry)?.Fields ?? new Dictionary<string, Field>())
             .SelectMany(field => field.Value.Versions.Select(version => (Field: field.Key, Version: version)))
             .Where(edit => edit.Version.Value is not (null or ""))
             .OrderByDescending(edit => edit.Version.Stamp)
@@ -136,7 +148,11 @@ public sealed class Database : IDisposable
             .Where(record => record["entry"] == entry)
             .OrderBy(record => record.CreatedAt)
             .Select(record => new Attachment(
-                record.Id, entry, record["name"]!, long.Parse(record["size"]!, CultureInfo.InvariantCulture), record.CreatedAt.Time))];
+                record.Id,
+                entry,
+                record["name"] ?? string.Empty,
+                long.TryParse(record["size"], NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : 0,
+                record.CreatedAt.Time))];
 
     public void Attach(string entry, string name, ReadOnlySpan<byte> content)
     {
@@ -163,8 +179,8 @@ public sealed class Database : IDisposable
     // Null means the file has not been synced to this device yet.
     public SecretBytes? OpenAttachment(string attachment)
     {
-        var record = this.Records.Book.Find(attachment);
-        if (record?["file"] is not { } file || !this.Records.Files.HasFile(file))
+        var record = this.Records.Book.Find(AttachmentKind, attachment);
+        if (record?["file"] is not { } file || !SealedDatabase.IsSafeFileName(file) || !this.Records.Files.HasFile(file))
         {
             return null;
         }
@@ -176,15 +192,15 @@ public sealed class Database : IDisposable
     public void DeleteAttachment(string attachment, Confirmation confirmation)
     {
         confirmation.Use();
-        if (this.Records.Book.Find(attachment) is { } record)
+        if (this.Records.Book.Find(AttachmentKind, attachment) is not null)
         {
-            this.Records.Purge([record.Id]);
+            this.Records.Purge(new RecordKey(AttachmentKind, attachment));
         }
     }
 
     public string NameOf(string person)
     {
-        var name = this.Records.Book.Find(person)?["name"];
+        var name = this.Records.Book.Find(PersonKind, person)?["name"];
         return string.IsNullOrEmpty(name) ? Fingerprint.Shorten(person) : name;
     }
 
@@ -192,19 +208,23 @@ public sealed class Database : IDisposable
 
     internal static string NewId() => Guid.NewGuid().ToString("N");
 
-    internal void IntroduceMe(string userName) => this.Records.Write(this.me, PersonKind, ("name", userName));
+    // Ids come from other people too and become names of folders.
+    internal static bool IsId(string? id) => id is not null && Id32().IsMatch(id);
+
+    internal void IntroduceMe(string userName)
+    {
+        if (this.Records.CanWrite)
+        {
+            this.Records.Write(this.me, PersonKind, ("name", userName));
+        }
+    }
 
     private static DateTimeOffset? Latest(IEnumerable<DateTimeOffset> times) => times.Max(time => (DateTimeOffset?)time);
 
     private static string AttachmentContext(string id) => $"attachment|{id}";
 
-    // Signatures say who wrote a change; this says who may. Nobody can use someone else's name or admit members to a foreign database.
-    private bool IsAllowed(Change change, string author) => change.Kind switch
-    {
-        InfoKind or Members.RecordKind => author == this.Owner,
-        PersonKind => author == change.Record,
-        _ => true,
-    };
+    [GeneratedRegex("^[0-9a-f]{32}$")]
+    private static partial Regex Id32();
 
     private IEnumerable<Entry> AllEntries()
     {

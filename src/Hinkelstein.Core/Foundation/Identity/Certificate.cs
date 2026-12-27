@@ -18,7 +18,7 @@ public sealed record Certificate(
     public string Person => Fingerprint.Of(this.PersonKey.Span);
 
     [JsonIgnore]
-    public bool IsValid => HybridSigningKey.Verify(
+    public bool IsValid => this.PersonEncryptionKey.Length == HybridEncryptionKey.PublicKeySize && HybridSigningKey.Verify(
         this.PersonKey.Span, Statement(this.DeviceKey, this.PersonEncryptionKey), this.Signature.Span, Context);
 
     internal static Certificate Issue(HybridSigningKey person, HybridEncryptionKey personEncryption, ReadOnlyMemory<byte> deviceKey) =>

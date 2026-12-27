@@ -51,25 +51,24 @@ public sealed class DeviceList
     {
         confirmation.Use();
         var isMine = this.Known.First(known => known.Certificate.Device == device).Certificate.Person == this.session.Person.Id;
+        if (isMine)
+        {
+            this.session.ReplaceLock(this.session.Vault.Lock.Slots, withNewKey: true);
+        }
+
         this.Change(device, known => known with { IsRemoved = true });
         foreach (var database in this.session.Databases.Where(database => database.IsMine))
         {
-            var wasMember = database.Members.Current.Any(member => member.Device == device);
-            if (wasMember)
+            var member = database.Members.Current.FirstOrDefault(member => member.Device == device);
+            if (member is not null)
             {
-                database.Members.Dismiss(device);
+                database.Members.Dismiss(member);
             }
 
-            if (isMine || wasMember)
+            if (isMine || member is not null)
             {
                 this.session.RotateKeys(database);
             }
-        }
-
-        if (isMine)
-        {
-            this.session.RotateKeyringKey();
-            this.session.ReplaceLock(this.session.Vault.Lock.Slots);
         }
 
         this.UpdateLinks();

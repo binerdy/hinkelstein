@@ -31,7 +31,7 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
         new(
             appVersion,
             vault.Device.Name,
-            [.. this.DatabasesToSend().Select(vault.FilesOf).Select(files => new DatabaseInventory(files.Id, files.Lengths, files.KnownFiles))],
+            [.. this.DatabasesToSend().Select(vault.FilesOf).Select(files => new DatabaseInventory(files.Id, files.Lengths, files.KnownFiles, files.Gaps))],
             [.. vault.Invitations().Where(invitation => invitation.Recipient == peer.Person)],
             this.IsMyDevice ? vault.Lock : null);
 
@@ -47,7 +47,7 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
         }
 
         var invitations = greeting.Invitations.Where(invitation =>
-            invitation.Recipient == vault.Device.Identity.Person && invitation.Owner.Person == peer.Person && invitation.IsValid).ToList();
+            invitation.Recipient == vault.Device.Identity.Person && this.MayInviteTo(invitation.Database) && invitation.Owner?.Person == peer.Person && invitation.IsValid).ToList();
         foreach (var invitation in invitations)
         {
             vault.SaveInvitation(invitation);
@@ -56,8 +56,14 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
         return invitations.Count > 0 || vault.Lock.Version != before;
     }
 
+    private bool MayInviteTo(string database) =>
+        Passwords.Database.IsId(database)
+        && database != vault.Id
+        && (vault.Device.OwnerOf(database) ?? peer.Person) == peer.Person;
+
     private bool Accepts(string database) =>
-        !vault.Device.Declined.Contains(database)
+        Passwords.Database.IsId(database)
+        && !vault.Device.Declined.Contains(database)
         && (this.IsMyDevice
             || peer.Databases.Contains(database)
             || vault.Invitations().Any(invitation => invitation.Database == database && invitation.Owner.Person == peer.Person));
@@ -73,6 +79,15 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
                 if (files.ChangesAfter(author, known?.Logs.GetValueOrDefault(author) ?? 0) is var (head, changes))
                 {
                     await this.SendAsync(new SyncMessage.LogPart(files.Id, head, changes), cancellation).ConfigureAwait(false);
+                }
+            }
+
+            foreach (var (author, places) in known?.Gaps ?? new Dictionary<string, IReadOnlyList<int>>())
+            {
+                var bodies = files.BodiesAt(author, places);
+                if (bodies.Count > 0)
+                {
+                    await this.SendAsync(new SyncMessage.MissingBodies(files.Id, author, bodies), cancellation).ConfigureAwait(false);
                 }
             }
 
@@ -108,6 +123,9 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
             {
                 case SyncMessage.LogPart part when this.Accepts(part.Database):
                     hasNews |= vault.FilesOf(part.Database).TryAppend(part.Head, part.Changes);
+                    break;
+                case SyncMessage.MissingBodies missing when this.Accepts(missing.Database):
+                    hasNews |= vault.FilesOf(missing.Database).TryFill(missing.Device, missing.Bodies);
                     break;
                 case SyncMessage.FilePart part:
                     hasNews |= this.Collect(part, incoming);

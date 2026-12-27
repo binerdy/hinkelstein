@@ -18,7 +18,7 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
 
     public string UserName
     {
-        get => records.Book.Find(Me)?["name"] ?? string.Empty;
+        get => records.Book.Find(Me, Me)?["name"] ?? string.Empty;
         set => records.Write(Me, Me, ("name", value.Trim()));
     }
 
@@ -35,7 +35,7 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
     public void StorePerson(PersonIdentity person) =>
         records.Write(Me, Me, ("seed", Convert.ToBase64String(person.Seed)), ("name", string.Empty));
 
-    public PersonIdentity LoadPerson() => new(SecretBytes.TakeOver(Convert.FromBase64String(records.Book.Find(Me)!["seed"]!)));
+    public PersonIdentity LoadPerson() => new(SecretBytes.TakeOver(Convert.FromBase64String(records.Book.Find(Me, Me)!["seed"]!)));
 
     public void StoreDatabase(string database, string owner, KeyChain keys)
     {
@@ -51,9 +51,9 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
         }
     }
 
-    public bool HasKey(string database, string id) => records.Book.Find($"{database}/{id}") is not null;
+    public bool HasKey(string database, string id) => records.Book.Find(KeyKind, $"{database}/{id}") is not null;
 
-    public string? OwnerOf(string database) => records.Book.Find(database)?["owner"];
+    public string? OwnerOf(string database) => records.Book.Find(DatabaseKind, database)?["owner"];
 
     public KeyChain LoadKeys(string database) =>
         KeyChain.From(records.Book.OfKind(KeyKind)

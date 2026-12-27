@@ -2,4 +2,11 @@
 
 namespace Hinkelstein.Core.Vaults;
 
-internal sealed record LocalDeviceState(ReadOnlyMemory<byte> Seed, Certificate Certificate, string Name, IReadOnlyList<Link> Links, IReadOnlyList<string> Declined);
+// Owners says whom each database belongs to, so nobody can invite us to someone else's while the vault is locked.
+internal sealed record LocalDeviceState(
+    ReadOnlyMemory<byte> Seed,
+    Certificate Certificate,
+    string Name,
+    IReadOnlyList<Link> Links,
+    IReadOnlyList<string> Declined,
+    IReadOnlyDictionary<string, string> Owners);

@@ -1,10 +1,14 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Hinkelstein.Core.Foundation.Cryptography;
 
 namespace Hinkelstein.Core.Foundation.Records;
 
-internal sealed class KeyChain : IDisposable
+internal sealed partial class KeyChain : IDisposable
 {
+    private const int TimeDigits = 19;
+
     private readonly SortedDictionary<string, SecretBytes> keys = new(StringComparer.Ordinal);
 
     public string CurrentId => this.keys.Keys.Last();
@@ -28,6 +32,9 @@ internal sealed class KeyChain : IDisposable
         return chain;
     }
 
+    public static bool IsWellFormed(IReadOnlyDictionary<string, byte[]>? exported) =>
+        exported?.All(pair => KeyId().IsMatch(pair.Key) && pair.Value?.Length == KeyDerivation.KeySize) == true;
+
     public bool Has(string id) => this.keys.ContainsKey(id);
 
     public void Add(IReadOnlyDictionary<string, byte[]> exported)
@@ -41,10 +48,11 @@ internal sealed class KeyChain : IDisposable
         }
     }
 
-    // Ids start with the time, so the newest key sorts last on every device.
+    // Ids start with the time, so the newest key sorts last on every device, also if the clock of this one is behind.
     public string Rotate(TimeProvider time)
     {
-        var id = $"{time.GetUtcNow().Ticks:D19}-{Fingerprint.Encode(RandomNumberGenerator.GetBytes(5))}";
+        var newest = this.keys.Count == 0 ? 0 : long.Parse(this.CurrentId.AsSpan(0, TimeDigits), CultureInfo.InvariantCulture);
+        var id = $"{Math.Max(time.GetUtcNow().Ticks, newest + 1):D19}-{Fingerprint.Encode(RandomNumberGenerator.GetBytes(5))}";
         this.keys[id] = SecretBytes.Random(KeyDerivation.KeySize);
         return id;
     }
@@ -58,4 +66,7 @@ internal sealed class KeyChain : IDisposable
             key.Dispose();
         }
     }
+
+    [GeneratedRegex("^[0-9]{19}-[0-9A-Z]{1,20}$")]
+    private static partial Regex KeyId();
 }

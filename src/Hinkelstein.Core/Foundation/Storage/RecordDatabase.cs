@@ -10,16 +10,20 @@ internal sealed class RecordDatabase : IDisposable
 {
     private readonly DeviceIdentity device;
     private readonly StampClock clock;
+    private readonly IRights rights;
     private readonly Dictionary<string, int> replayed = [];
-    private readonly Dictionary<string, List<(string Device, int Index)>> places = [];
+    private readonly Dictionary<string, int> counted = [];
+    private readonly HashSet<(string Device, int Index)> gaps = [];
+    private readonly Dictionary<RecordKey, List<(string Device, int Index)>> places = [];
 
-    public RecordDatabase(SealedDatabase files, KeyChain keys, DeviceIdentity device, StampClock clock, Func<Change, string, bool> isAllowed)
+    public RecordDatabase(SealedDatabase files, KeyChain keys, DeviceIdentity device, StampClock clock, IRights rights)
     {
         this.Files = files;
         this.Keys = keys;
         this.device = device;
         this.clock = clock;
-        this.Book = new RecordBook(isAllowed);
+        this.rights = rights;
+        this.Book = new RecordBook(rights);
         this.Refresh();
     }
 
@@ -27,11 +31,18 @@ internal sealed class RecordDatabase : IDisposable
 
     public KeyChain Keys { get; }
 
-    public RecordBook Book { get; }
+    public RecordBook Book { get; private set; }
+
+    public bool CanWrite => this.rights.CountedChanges(this.Book, this.device.Id, this.device.Person) == int.MaxValue;
 
     public void Write(string record, string kind, params IEnumerable<(string Field, string? Value)> fields)
     {
-        var current = this.Book.Find(record);
+        if (!this.CanWrite)
+        {
+            throw new InvalidOperationException("This database is no longer shared with you.");
+        }
+
+        var current = this.Book.Find(kind, record);
         var writes = fields
             .Where(field => current is null || current[field.Field] != field.Value || current.Fields[field.Field].HasConflict)
             .ToDictionary(
@@ -39,11 +50,12 @@ internal sealed class RecordDatabase : IDisposable
                 field => new FieldWrite(field.Value, [.. current?.Fields.GetValueOrDefault(field.Field)?.Heads.Select(head => head.Stamp) ?? []]));
         if (current is null || writes.Count > 0)
         {
-            this.Append(new Change(this.clock.Next(), record, kind, writes));
+            var replaced = writes.Values.SelectMany(write => write.Replaces).DefaultIfEmpty().Max();
+            this.Append(new Change(this.clock.Next(replaced), record, kind, writes));
         }
     }
 
-    public void Purge(IEnumerable<string> records)
+    public void Purge(params IEnumerable<RecordKey> records)
     {
         foreach (var record in records.ToList())
         {
@@ -55,11 +67,16 @@ internal sealed class RecordDatabase : IDisposable
 
     public void Refresh()
     {
-        foreach (var author in this.Files.Lengths.Keys)
+        var authors = this.Files.Lengths.Keys.ToLookup(author => this.rights.Decides(this.PersonOf(author)));
+        this.ReplayAll(authors[true]);
+        if (authors[false].Any(author => this.counted.TryGetValue(author, out var before) && before != this.CountedChangesOf(author)))
         {
-            this.Replay(author);
+            // Someone came or went, so what they wrote has to be judged again.
+            this.StartOver();
+            this.ReplayAll(authors[true]);
         }
 
+        this.ReplayAll(authors[false]);
         this.EraseBodiesOfPurgedRecords();
     }
 
@@ -83,11 +100,39 @@ internal sealed class RecordDatabase : IDisposable
         this.Replay(this.device.Id);
     }
 
+    private string PersonOf(string author) => this.Files.Log(author).Head?.Certificate.Person ?? string.Empty;
+
+    private int CountedChangesOf(string author) => this.rights.CountedChanges(this.Book, author, this.PersonOf(author));
+
+    private void StartOver()
+    {
+        this.Book = new RecordBook(this.rights);
+        this.replayed.Clear();
+        this.counted.Clear();
+        this.gaps.Clear();
+        this.places.Clear();
+    }
+
+    private void ReplayAll(IEnumerable<string> authors)
+    {
+        foreach (var author in authors)
+        {
+            this.counted[author] = this.CountedChangesOf(author);
+            this.Replay(author);
+        }
+    }
+
     private void Replay(string author)
     {
         var log = this.Files.Log(author);
-        var person = log.Head?.Certificate.Person ?? string.Empty;
-        for (var index = this.replayed.GetValueOrDefault(author); index < log.Length; index++)
+        foreach (var gap in this.gaps.Where(gap => gap.Device == author && log.Changes[gap.Index] is { Body: not null } filled && this.Keys.Has(filled.Key)).ToList())
+        {
+            this.gaps.Remove(gap);
+            this.Take(log, author, gap.Index);
+        }
+
+        var end = Math.Min(log.Length, this.counted.GetValueOrDefault(author, int.MaxValue));
+        for (var index = this.replayed.GetValueOrDefault(author); index < end; index++)
         {
             var sealedChange = log.Changes[index];
             if (sealedChange.Body is not null && !this.Keys.Has(sealedChange.Key))
@@ -97,12 +142,22 @@ internal sealed class RecordDatabase : IDisposable
             }
 
             this.replayed[author] = index + 1;
-            if (this.TryRead(sealedChange, author, index) is { } change)
+            if (sealedChange.IsGap)
             {
-                this.clock.Observe(change.Stamp);
-                this.Remember(change.Record, author, index, change.Kind);
-                this.Book.Apply(change, person);
+                this.gaps.Add((author, index));
             }
+
+            this.Take(log, author, index);
+        }
+    }
+
+    private void Take(DeviceLog log, string author, int index)
+    {
+        if (this.TryRead(log.Changes[index], author, index) is { } change)
+        {
+            this.clock.Observe(change.Stamp);
+            this.Remember(change, author, index);
+            this.Book.Apply(change, log.Head!.Certificate.Person);
         }
     }
 
@@ -117,25 +172,25 @@ internal sealed class RecordDatabase : IDisposable
         {
             using var plaintext = SealedBox.Open(this.Keys[sealedChange.Key].Span, body.Span, this.ContextOf(author, index));
             var change = JsonSerializer.Deserialize(plaintext.Span, CoreJson.Default.Change);
-            return change?.Stamp.Device == author ? change : null;
+            return change?.IsWellFormed == true && change.Stamp.Device == author ? change : null;
         }
-        catch (Exception exception) when (exception is CryptographicException or JsonException)
+        catch (Exception exception) when (exception is CryptographicException or JsonException or FormatException or OverflowException)
         {
             // One member's broken change must not lock everyone out of the database.
             return null;
         }
     }
 
-    private void Remember(string record, string author, int index, string kind)
+    private void Remember(Change change, string author, int index)
     {
-        if (kind == Change.PurgeKind)
+        if (change.IsPurge)
         {
             return;
         }
 
-        if (!this.places.TryGetValue(record, out var known))
+        if (!this.places.TryGetValue(change.Target, out var known))
         {
-            this.places[record] = known = [];
+            this.places[change.Target] = known = [];
         }
 
         known.Add((author, index));
@@ -144,7 +199,7 @@ internal sealed class RecordDatabase : IDisposable
     private void EraseBodiesOfPurgedRecords()
     {
         var purged = this.places.Keys.Where(this.Book.IsPurged).ToList();
-        this.Files.RemoveBodies(purged.SelectMany(record => this.places[record]));
+        this.Files.EraseBodies(purged.SelectMany(record => this.places[record]));
         foreach (var record in purged)
         {
             this.places.Remove(record);

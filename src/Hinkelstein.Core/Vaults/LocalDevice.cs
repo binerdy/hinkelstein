@@ -30,7 +30,7 @@ internal sealed class LocalDevice : IDisposable
 
     public static LocalDevice Create(VaultPlace place, ReadOnlyMemory<byte> seed, string name, Certificate certificate)
     {
-        var device = new LocalDevice(place, new LocalDeviceState(seed, certificate, name, [], []));
+        var device = new LocalDevice(place, new LocalDeviceState(seed, certificate, name, [], [], new Dictionary<string, string>()));
         device.Save();
         return device;
     }
@@ -42,6 +42,16 @@ internal sealed class LocalDevice : IDisposable
     }
 
     public Link? FindLink(string device) => this.Links.FirstOrDefault(link => link.Device == device);
+
+    public string? OwnerOf(string database) => this.state.Owners.GetValueOrDefault(database);
+
+    public void RememberOwner(string database, string owner)
+    {
+        if (this.OwnerOf(database) != owner)
+        {
+            this.Update(current => current with { Owners = new Dictionary<string, string>(current.Owners) { [database] = owner } });
+        }
+    }
 
     public void Rename(string name) => this.Update(current => current with { Name = name });
 

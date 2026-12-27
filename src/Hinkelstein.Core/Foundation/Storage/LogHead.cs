@@ -14,13 +14,14 @@ internal sealed record LogHead(Certificate Certificate, int Length, ReadOnlyMemo
     public static byte[] Extend(ReadOnlySpan<byte> chain, SealedChange change) => SHA512.HashData([.. chain, .. change.Digest.Span]);
 
     public static LogHead Sign(HybridSigningKey device, Certificate certificate, string database, int length, byte[] chain) =>
-        new(certificate, length, chain, device.Sign(Statement(database, length, chain), Context));
+        new(certificate, length, chain, device.Sign(Statement(certificate.Person, database, length, chain), Context));
 
     public bool IsValidFor(string database) =>
         this.Certificate.IsValid
         && HybridSigningKey.Verify(
-            this.Certificate.DeviceKey.Span, Statement(database, this.Length, this.Chain.Span), this.Signature.Span, Context);
+            this.Certificate.DeviceKey.Span, Statement(this.Certificate.Person, database, this.Length, this.Chain.Span), this.Signature.Span, Context);
 
-    private static byte[] Statement(string database, int length, ReadOnlySpan<byte> chain) =>
-        [.. Encoding.UTF8.GetBytes($"{database}\n{length}\n"), .. chain];
+    // The device names its person itself. Otherwise someone passing the log on could claim the device as their own.
+    private static byte[] Statement(string person, string database, int length, ReadOnlySpan<byte> chain) =>
+        [.. Encoding.UTF8.GetBytes($"{person}\n{database}\n{length}\n"), .. chain];
 }

@@ -10,6 +10,8 @@ internal sealed class DeviceLog
 
     public int Length => this.changes.Count;
 
+    public IReadOnlyList<int> Gaps => [.. Enumerable.Range(0, this.Length).Where(index => this.changes[index].IsGap)];
+
     public byte[] ChainAfter(IEnumerable<SealedChange> added) =>
         added.Aggregate((this.Head?.Chain ?? LogHead.StartOfChain).ToArray(), (chain, change) => LogHead.Extend(chain, change));
 
@@ -24,5 +26,16 @@ internal sealed class DeviceLog
         this.Head = head;
     }
 
-    public void RemoveBody(int index) => this.changes[index] = this.changes[index].WithoutBody();
+    public void Erase(int index) => this.changes[index] = this.changes[index].Erase();
+
+    public bool TryFill(int index, ReadOnlyMemory<byte> body)
+    {
+        var isMissing = index >= 0 && index < this.Length && this.changes[index].IsGap && this.changes[index].Matches(body);
+        if (isMissing)
+        {
+            this.changes[index] = this.changes[index] with { Body = body };
+        }
+
+        return isMissing;
+    }
 }

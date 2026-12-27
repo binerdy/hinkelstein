@@ -21,7 +21,7 @@ public static class Exporter
 
         using var keys = KeyChain.Create(session.Place.Time);
         var source = session.Vault.Lock;
-        var vaultLock = VaultLock.Create(source.Vault, source.Salt, source.Slots, keys);
+        var vaultLock = VaultLock.Create(source.Vault, source.Salt, source.Slots, keys, session.Person);
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(exported, BackupsJson.Default.IReadOnlyListExportedDatabase);
         var sealedKeys = SealedBox.Seal(keys.Current.Span, plaintext, ContextOf(source.Vault));
         CryptographicOperations.ZeroMemory(plaintext);

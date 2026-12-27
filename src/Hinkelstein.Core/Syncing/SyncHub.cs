@@ -13,10 +13,14 @@ public sealed class SyncHub : IAsyncDisposable
 {
     public const int DefaultPort = 47474;
 
+    private const int MostStrangersAtOnce = 16;
+
     private static readonly TimeSpan BeaconInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan OnlineTimeout = TimeSpan.FromSeconds(16);
     private static readonly TimeSpan RegularInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan PauseAfterTrouble = TimeSpan.FromSeconds(1);
 
     private readonly Vault vault;
     private readonly string appVersion;
@@ -26,6 +30,7 @@ public sealed class SyncHub : IAsyncDisposable
     private readonly CancellationTokenSource stopping = new();
     private readonly ConcurrentDictionary<string, PeerPresence> peers = [];
     private readonly SemaphoreSlim oneAtATime = new(1);
+    private readonly SemaphoreSlim handshakes = new(MostStrangersAtOnce);
     private Task running = Task.CompletedTask;
     private long changes;
 
@@ -70,6 +75,7 @@ public sealed class SyncHub : IAsyncDisposable
         await this.running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         this.stopping.Dispose();
         this.oneAtATime.Dispose();
+        this.handshakes.Dispose();
     }
 
     private static TcpListener Listen()
@@ -104,8 +110,15 @@ public sealed class SyncHub : IAsyncDisposable
     {
         while (!this.stopping.IsCancellationRequested)
         {
-            var client = await this.listener.AcceptTcpClientAsync(this.stopping.Token).ConfigureAwait(false);
-            _ = this.AnswerAsync(client);
+            try
+            {
+                var client = await this.listener.AcceptTcpClientAsync(this.stopping.Token).ConfigureAwait(false);
+                _ = this.AnswerAsync(client);
+            }
+            catch (SocketException)
+            {
+                await Task.Delay(PauseAfterTrouble, this.time, this.stopping.Token).ConfigureAwait(false);
+            }
         }
     }
 
@@ -118,8 +131,8 @@ public sealed class SyncHub : IAsyncDisposable
         {
             using (client)
             {
+                var connection = await this.ShakeHandsAsync(client, shared).ConfigureAwait(false);
                 var host = ((IPEndPoint)client.Client.RemoteEndPoint!).Address.ToString();
-                var connection = await Handshake.AnswerAsync(client.GetStream(), shared, this.vault.Device.Identity.Key, timeout.Token).ConfigureAwait(false);
                 await this.ConverseAsync(connection, host, timeout.Token).ConfigureAwait(false);
             }
         }
@@ -133,6 +146,25 @@ public sealed class SyncHub : IAsyncDisposable
             {
                 secret.Dispose();
             }
+        }
+    }
+
+    private async Task<HandshakeResult> ShakeHandsAsync(TcpClient client, List<SecretBytes> shared)
+    {
+        if (!await this.handshakes.WaitAsync(0, this.stopping.Token).ConfigureAwait(false))
+        {
+            throw new IOException("Too many strangers are knocking.");
+        }
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token);
+            timeout.CancelAfter(HandshakeTimeout);
+            return await Handshake.AnswerAsync(client.GetStream(), shared, this.vault.Device.Identity.Key, timeout.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            this.handshakes.Release();
         }
     }
 

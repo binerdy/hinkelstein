@@ -4,6 +4,7 @@ using Hinkelstein.Core.Foundation.Cryptography;
 using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Records;
 using Hinkelstein.Core.Foundation.Storage;
+using Hinkelstein.Core.Keys;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Vaults;
 
@@ -27,7 +28,12 @@ public static class Restorer
         WriteDatabases(files, place);
         try
         {
-            using var person = LoadPerson(place, vaultLock.Vault, keys);
+            using var person = LoadPerson(place, vaultLock, keys);
+            if (!vaultLock.IsSignedBy(person.Id))
+            {
+                throw new BackupDamagedException("The list of keys does not belong to this backup.");
+            }
+
             var seed = RandomNumberGenerator.GetBytes(KeyDerivation.KeySize);
             using var deviceKey = HybridSigningKey.FromSeed(seed);
             var device = LocalDevice.Create(place, seed, deviceName, person.Certify(deviceKey.PublicKey));
@@ -54,8 +60,8 @@ public static class Restorer
             WriteDatabases(files, temporary);
             var exported = files.TryGetValue(Archive.KeysName, out var sealedKeys)
                 ? ReadKeys(sealedKeys, keys, vaultLock.Vault)
-                : ReadKeysFromKeyring(temporary, vaultLock.Vault, keys);
-            return [.. exported.Select(database => Import(database, temporary, vault))];
+                : ReadKeysFromKeyring(temporary, vaultLock, keys);
+            return [.. exported.Select(database => Import(database, temporary, vault, vaultLock.IsSignedBy(vault.Session.Person.Id)))];
         }
         finally
         {
@@ -63,15 +69,20 @@ public static class Restorer
         }
     }
 
-    private static Database Import(ExportedDatabase exported, VaultPlace temporary, OpenVault vault)
+    private static Database Import(ExportedDatabase exported, VaultPlace temporary, OpenVault vault, bool isFromMe)
     {
         var session = vault.Session;
         var source = new SealedDatabase(temporary.DatabasesFolder, exported.Id);
-        var isMine = exported.Owner == session.Person.Id || session.FindDatabase(exported.Id) is not null;
-        if (!isMine)
+        var belongsHere = isFromMe && exported.Owner == (session.Keyring.OwnerOf(exported.Id) ?? session.Person.Id);
+        if (!belongsHere)
         {
             using var foreign = new Database(source, KeyChain.From(exported.Keys), exported.Owner, session.Own);
             return Copy(foreign, vault);
+        }
+
+        if (session.DamagedDatabases.Contains(exported.Id))
+        {
+            session.Vault.DeleteFiles(exported.Id);
         }
 
         var target = session.Vault.FilesOf(exported.Id);
@@ -121,27 +132,28 @@ public static class Restorer
         return JsonSerializer.Deserialize(plaintext.Span, BackupsJson.Default.IReadOnlyListExportedDatabase)!;
     }
 
-    private static List<ExportedDatabase> ReadKeysFromKeyring(VaultPlace place, string vault, KeyChain keys)
+    private static List<ExportedDatabase> ReadKeysFromKeyring(VaultPlace place, VaultLock vaultLock, KeyChain keys)
     {
-        using var keyring = OpenKeyring(place, vault, keys);
+        using var keyring = OpenKeyring(place, vaultLock, keys);
         return [.. keyring.Databases
             .Where(database => Directory.Exists(Path.Combine(place.DatabasesFolder, database.Id)))
             .Select(database => new ExportedDatabase(database.Id, database.Owner, keyring.LoadKeys(database.Id).Export()))];
     }
 
-    private static PersonIdentity LoadPerson(VaultPlace place, string vault, KeyChain keys)
+    private static PersonIdentity LoadPerson(VaultPlace place, VaultLock vaultLock, KeyChain keys)
     {
-        using var keyring = OpenKeyring(place, vault, keys);
+        using var keyring = OpenKeyring(place, vaultLock, keys);
         return keyring.LoadPerson();
     }
 
-    private static Keyring OpenKeyring(VaultPlace place, string vault, KeyChain keys)
+    private static Keyring OpenKeyring(VaultPlace place, VaultLock vaultLock, KeyChain keys)
     {
         // Reading needs no real identity; only writing does.
         using var nobody = new PersonIdentity(SecretBytes.Random(KeyDerivation.KeySize));
         var reader = new DeviceIdentity(nobody.Signing, nobody.Certify(nobody.Signing.PublicKey));
-        var files = new SealedDatabase(place.DatabasesFolder, vault);
-        return new Keyring(new RecordDatabase(files, keys, reader, new StampClock(place.Time, reader.Id), (_, _) => true));
+        var files = new SealedDatabase(place.DatabasesFolder, vaultLock.Vault);
+        var owner = Fingerprint.Of(vaultLock.PersonKey.Span);
+        return new Keyring(new RecordDatabase(files, keys, reader, new StampClock(place.Time, reader.Id), new SoleRights(owner)));
     }
 
     private static void WriteDatabases(IReadOnlyDictionary<string, byte[]> files, VaultPlace place)

@@ -8,6 +8,8 @@ public readonly record struct Stamp(long Ticks, string Device) : IComparable<Sta
 {
     public DateTimeOffset Time => new(this.Ticks, TimeSpan.Zero);
 
+    internal bool IsReal => this.Ticks >= 0 && this.Ticks < DateTimeOffset.MaxValue.Ticks;
+
     public static bool operator <(Stamp left, Stamp right) => left.CompareTo(right) < 0;
 
     public static bool operator >(Stamp left, Stamp right) => left.CompareTo(right) > 0;

@@ -5,7 +5,7 @@ using Hinkelstein.Core.Keys;
 
 namespace Hinkelstein.Core.Backups;
 
-// One file with everything in it, still encrypted. Whoever stores it learns its rounded size and its date, nothing else.
+// Everything in one file, still encrypted. Its finder sees its date, rounded size, number of databases and the names of the YubiKeys.
 internal static class Archive
 {
     public const string Extension = ".hinkelstein";
@@ -73,6 +73,12 @@ internal static class Archive
     private static async Task<byte[]> ReadEntryAsync(ZipArchive archive, string name, CancellationToken cancellation)
     {
         var entry = archive.GetEntry(name) ?? throw new BackupDamagedException($"{name} is missing.");
+        if (entry.CompressedLength != entry.Length)
+        {
+            // We never compress; a small file that unpacks to gigabytes is an attack.
+            throw new BackupDamagedException($"{name} has an unexpected size.");
+        }
+
         await using var stream = await entry.OpenAsync(cancellation).ConfigureAwait(false);
         using var content = new MemoryStream();
         await stream.CopyToAsync(content, cancellation).ConfigureAwait(false);

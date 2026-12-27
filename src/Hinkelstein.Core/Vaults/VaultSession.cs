@@ -9,9 +9,10 @@ using Hinkelstein.Core.Sharing;
 namespace Hinkelstein.Core.Vaults;
 
 // What the features of an open vault share. Lives only between unlock and lock.
-internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposable
+internal sealed class VaultSession(Vault vault, OpenedLock opened) : IDisposable
 {
     private readonly Dictionary<string, Database> databases = [];
+    private readonly HashSet<string> damaged = [];
     private string lockVersion = vault.Lock.Version;
 
     public Vault Vault => vault;
@@ -26,21 +27,30 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public PersonIdentity Person { get; private set; } = null!;
 
-    public (string Slot, string? Firmware) OpenedBy { get; init; }
+    public OpenedLock OpenedBy => opened;
 
     public bool IsOutdated => this.lockVersion != vault.Lock.Version;
 
     public IReadOnlyCollection<Database> Databases => this.databases.Values;
 
+    public IReadOnlyCollection<string> DamagedDatabases => this.damaged;
+
     public void Start(PersonIdentity? newPerson = null)
     {
-        this.Keyring = new Keyring(new RecordDatabase(vault.KeyringFiles, keyringKeys, this.Own.Identity, this.Own.Clock, (_, _) => true));
+        this.Keyring = new Keyring(new RecordDatabase(
+            vault.KeyringFiles, opened.Keys, this.Own.Identity, this.Own.Clock, new SoleRights(this.Own.Identity.Person)));
         if (newPerson is not null)
         {
             this.Keyring.StorePerson(newPerson);
         }
 
         this.Person = newPerson ?? this.Keyring.LoadPerson();
+        if (opened.Pending is { } pending)
+        {
+            vault.MergeLock(pending, opened.Keys, this.Person);
+            this.lockVersion = vault.Lock.Version;
+        }
+
         this.OpenDatabases();
     }
 
@@ -48,10 +58,14 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
     public void OpenDatabases()
     {
-        var known = this.Keyring.Databases.ToList();
-        foreach (var database in known.Where(database => !this.databases.ContainsKey(database.Id) && vault.HasDatabase(database.Id)))
+        this.damaged.Clear();
+        foreach (var database in this.Keyring.Databases.ToList())
         {
-            this.Open(database.Id, database.Owner);
+            vault.Device.RememberOwner(database.Id, database.Owner);
+            if (!this.databases.ContainsKey(database.Id) && vault.HasDatabase(database.Id))
+            {
+                this.TryOpen(database);
+            }
         }
 
         foreach (var removed in this.Keyring.RemovedDatabases.Where(vault.HasDatabase).ToList())
@@ -65,6 +79,7 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
     {
         var database = new Database(vault.FilesOf(id), this.Keyring.LoadKeys(id), owner, this.Own);
         this.databases[id] = database;
+        vault.Device.RememberOwner(id, owner);
         return database;
     }
 
@@ -74,6 +89,14 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
         {
             database.Dispose();
         }
+    }
+
+    // Another device of mine may have replaced the keys while this one was open.
+    public void Refresh(Database database)
+    {
+        using var keys = this.Keyring.LoadKeys(database.Id);
+        database.Records.Keys.Add(keys.Export());
+        database.Records.Refresh();
     }
 
     public void RotateKeys(Database database)
@@ -93,25 +116,28 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
     }
 
     // A lock received meanwhile may hold keys this session never saw; writing ours over it would lose them.
-    public void ReplaceLock(IEnumerable<KeySlot> slots)
+    public void ReplaceLock(IEnumerable<KeySlot> slots, bool withNewKey = false)
     {
         if (this.IsOutdated)
         {
             throw new InvalidOperationException("The keys changed on another device. Unlock the vault again.");
         }
 
-        vault.SaveLock(vault.Lock.Replace(slots, keyringKeys));
+        if (withNewKey)
+        {
+            opened.Keys.Rotate(this.Place.Time);
+        }
+
+        vault.SaveLock(vault.Lock.Replace(slots, opened.Keys, this.Person));
         this.lockVersion = vault.Lock.Version;
     }
 
     public LinkIntroduction Introduce() => new(vault.Device.Name, this.Keyring.UserName, vault.Device.Identity.Certificate);
 
-    public void RotateKeyringKey() => keyringKeys.Rotate(this.Place.Time);
-
     public async Task<Confirmation> ConfirmAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        var (keys, _) = await vault.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
-        keys.Dispose();
+        var confirmed = await vault.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
+        confirmed.Keys.Dispose();
         return new Confirmation();
     }
 
@@ -124,5 +150,18 @@ internal sealed class VaultSession(Vault vault, KeyChain keyringKeys) : IDisposa
 
         this.Keyring.Dispose();
         this.Person.Dispose();
+    }
+
+    // One damaged database must not lock the others away.
+    private void TryOpen(KeyringDatabase database)
+    {
+        try
+        {
+            this.Open(database.Id, database.Owner);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or System.Text.Json.JsonException)
+        {
+            this.damaged.Add(database.Id);
+        }
     }
 }

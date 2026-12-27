@@ -14,7 +14,7 @@ public sealed class OpenVault : IDisposable
         this.Databases = new DatabaseShelf(session);
         this.Keys = new KeyManager(session);
         this.Devices = new DeviceList(session);
-        this.Sharing = new SharingDesk(session);
+        this.Sharing = new SharingDesk(session, this.Devices);
         this.Refresh();
     }
 
@@ -44,7 +44,7 @@ public sealed class OpenVault : IDisposable
         this.Session.OpenDatabases();
         foreach (var database in this.Session.Databases)
         {
-            database.Records.Refresh();
+            this.Session.Refresh(database);
             database.IntroduceMe(this.Profile.UserName);
         }
 

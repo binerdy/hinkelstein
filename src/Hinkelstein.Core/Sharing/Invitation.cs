@@ -19,7 +19,7 @@ internal sealed record Invitation(
     private const string Context = "invitation";
 
     public bool IsValid =>
-        this.Owner.IsValid
+        this.Owner?.IsValid == true
         && HybridSigningKey.Verify(
             this.Owner.PersonKey.Span, Statement(this.Database, this.Recipient, this.SealedKeys.Span), this.Signature.Span, Context);
 
@@ -36,10 +36,19 @@ internal sealed record Invitation(
             owner.Signing.Sign(Statement(database, recipient.Person, sealedKeys), Context));
     }
 
-    public Dictionary<string, byte[]> OpenKeys(PersonIdentity recipient)
+    // Null if the owner sent nonsense. That must not keep the vault from opening.
+    public Dictionary<string, byte[]>? TryOpenKeys(PersonIdentity recipient)
     {
-        using var exported = recipient.Encryption.Open(this.SealedKeys.Span, KeysContext(this.Database, this.Recipient));
-        return JsonSerializer.Deserialize(exported.Span, CoreJson.Default.DictionaryStringByteArray)!;
+        try
+        {
+            using var exported = recipient.Encryption.Open(this.SealedKeys.Span, KeysContext(this.Database, this.Recipient));
+            var keys = JsonSerializer.Deserialize(exported.Span, CoreJson.Default.DictionaryStringByteArray);
+            return KeyChain.IsWellFormed(keys) ? keys : null;
+        }
+        catch (Exception exception) when (exception is CryptographicException or JsonException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private static string KeysContext(string database, string recipient) => $"invitation|{database}|{recipient}";

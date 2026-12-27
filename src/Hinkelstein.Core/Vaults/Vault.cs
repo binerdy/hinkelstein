@@ -60,18 +60,17 @@ public sealed class Vault : IDisposable
         var seed = RandomNumberGenerator.GetBytes(KeyDerivation.KeySize);
         using var deviceKey = HybridSigningKey.FromSeed(seed);
         var device = LocalDevice.Create(place, seed, deviceName, person.Certify(deviceKey.PublicKey));
-        var vault = new Vault(place, device, VaultLock.Create(Passwords.Database.NewId(), salt, [yubiKey, recovery], keys));
+        var vault = new Vault(place, device, VaultLock.Create(Passwords.Database.NewId(), salt, [yubiKey, recovery], keys, person));
         vault.SaveLock(vault.Lock);
 
-        var session = new VaultSession(vault, keys);
+        var session = new VaultSession(vault, new OpenedLock(keys, yubiKey.Id, yubiKey.Firmware));
         session.Start(person);
         return new NewVault(vault, new OpenVault(session), code);
     }
 
     public async Task<OpenVault> UnlockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
-        var (keys, openedBy) = await this.OpenLockAsync(opener, cancellation).ConfigureAwait(false);
-        var session = new VaultSession(this, keys) { OpenedBy = openedBy };
+        var session = new VaultSession(this, await this.OpenLockAsync(opener, cancellation).ConfigureAwait(false));
         session.Start();
         return new OpenVault(session);
     }
@@ -116,12 +115,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    // Also works for a database that is too damaged to be read.
     internal void DeleteFiles(string database)
     {
-        this.FilesOf(database).Delete();
         lock (this.gate)
         {
-            this.files.Remove(database);
+            this.files.Remove(database, out var open);
+            open?.Delete();
+            var folder = Path.Combine(this.Place.DatabasesFolder, SealedDatabase.RequireSafeName(database));
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
     }
 
@@ -134,7 +139,10 @@ public sealed class Vault : IDisposable
     // Two devices may have changed the keys independently. Merging needs the vault key, so it waits for the next unlock.
     internal void ReceiveLock(VaultLock received)
     {
-        if (received.Vault != this.Id || received.Version == this.Lock.Version || this.Lock.DescendsFrom(received))
+        if (received.Vault != this.Id
+            || !received.IsSignedBy(this.Device.Identity.Person)
+            || received.Version == this.Lock.Version
+            || this.Lock.DescendsFrom(received))
         {
             return;
         }
@@ -148,25 +156,36 @@ public sealed class Vault : IDisposable
         SafeFile.Replace(this.Place.PendingLockPath, JsonSerializer.SerializeToUtf8Bytes(received, KeysJson.Default.VaultLock));
     }
 
-    internal async Task<(KeyChain Keys, (string Slot, string? Firmware) OpenedBy)> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
+    internal async Task<OpenedLock> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
     {
+        if (!this.Lock.IsSignedBy(this.Device.Identity.Person))
+        {
+            throw new CryptographicException("The list of keys was changed from outside.");
+        }
+
         using var slot = await opener.OpenSlotAsync(this.Lock, cancellation).ConfigureAwait(false);
         var pending = ReadLock(this.Place.PendingLockPath);
+        pending = pending?.IsSignedBy(this.Device.Identity.Person) == true ? pending : null;
         if (pending?.RemovedSlots.Contains(slot.Id) == true)
         {
             throw new SecurityKeyException(SecurityKeyProblem.NotEnrolled);
         }
 
         var keys = slot.Open(this.Lock);
-        if (pending?.Slots.Any(candidate => candidate.Id == slot.Id) == true)
+        if (pending?.Slots.Any(candidate => candidate.Id == slot.Id) != true)
         {
-            using var pendingKeys = slot.Open(pending);
-            keys.Add(pendingKeys.Export());
-            this.SaveLock(this.Lock.MergeWith(pending, keys));
-            File.Delete(this.Place.PendingLockPath);
+            return new OpenedLock(keys, slot.Id, slot.Firmware);
         }
 
-        return (keys, (slot.Id, slot.Firmware));
+        using var pendingKeys = slot.Open(pending);
+        keys.Add(pendingKeys.Export());
+        return new OpenedLock(keys, slot.Id, slot.Firmware, pending);
+    }
+
+    internal void MergeLock(VaultLock pending, KeyChain keys, PersonIdentity person)
+    {
+        this.SaveLock(this.Lock.MergeWith(pending, keys, person));
+        File.Delete(this.Place.PendingLockPath);
     }
 
     internal IReadOnlyList<Invitation> Invitations() =>

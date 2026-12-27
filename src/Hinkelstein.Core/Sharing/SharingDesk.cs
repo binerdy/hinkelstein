@@ -1,4 +1,6 @@
-﻿using Hinkelstein.Core.Passwords;
+﻿using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Records;
+using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.Core.Sharing;
@@ -6,8 +8,13 @@ namespace Hinkelstein.Core.Sharing;
 public sealed class SharingDesk
 {
     private readonly VaultSession session;
+    private readonly DeviceList devices;
 
-    internal SharingDesk(VaultSession session) => this.session = session;
+    internal SharingDesk(VaultSession session, DeviceList devices)
+    {
+        this.session = session;
+        this.devices = devices;
+    }
 
     public IReadOnlyList<Member> MembersOf(string database) => this.session.FindDatabase(database)?.Members.Current ?? [];
 
@@ -23,20 +30,22 @@ public sealed class SharingDesk
         confirmation.Use();
         shared.Members.Admit(friend.Certificate, friend.Name);
         this.session.InviteMembers(shared);
+        this.devices.UpdateLinks();
     }
 
     public void StopSharing(string database, string device, Confirmation confirmation)
     {
         var shared = this.RequireMine(database);
-        var person = shared.Members.Current.First(member => member.Device == device).Person;
+        var dismissed = shared.Members.Current.First(member => member.Device == device);
         confirmation.Use();
-        shared.Members.Dismiss(device);
-        if (shared.Members.Current.All(member => member.Person != person))
+        shared.Members.Dismiss(dismissed);
+        if (shared.Members.Current.All(member => member.Person != dismissed.Person))
         {
-            this.session.Vault.DeleteInvitation(database, person);
+            this.session.Vault.DeleteInvitation(database, dismissed.Person);
         }
 
         this.session.RotateKeys(shared);
+        this.devices.UpdateLinks();
     }
 
     // Someone who was removed may have kept a copy; an entry leaves this list once its password has changed.
@@ -53,25 +62,34 @@ public sealed class SharingDesk
 
     internal void AcceptInvitations()
     {
-        foreach (var invitation in this.session.Vault.Invitations().Where(this.IsForMe))
+        foreach (var invitation in this.session.Vault.Invitations().Where(invitation => invitation.Recipient == this.session.Person.Id))
         {
-            var keys = invitation.OpenKeys(this.session.Person);
-            if (keys.Keys.Any(key => !this.session.Keyring.HasKey(invitation.Database, key)))
+            if (this.IsForMe(invitation) && invitation.TryOpenKeys(this.session.Person) is { } keys)
             {
-                using var chain = Foundation.Records.KeyChain.From(keys);
-                this.session.Keyring.StoreDatabase(invitation.Database, invitation.Owner.Person, chain);
-                this.session.FindDatabase(invitation.Database)?.Records.Keys.Add(keys);
+                this.Accept(invitation, keys);
             }
 
             this.session.Vault.DeleteInvitation(invitation.Database, invitation.Recipient);
         }
     }
 
+    private void Accept(Invitation invitation, Dictionary<string, byte[]> keys)
+    {
+        if (keys.Keys.All(key => this.session.Keyring.HasKey(invitation.Database, key)))
+        {
+            return;
+        }
+
+        using var chain = KeyChain.From(keys);
+        this.session.Keyring.StoreDatabase(invitation.Database, invitation.Owner.Person, chain);
+    }
+
     private bool IsForMe(Invitation invitation)
     {
         var knownOwner = this.session.Keyring.OwnerOf(invitation.Database);
-        return invitation.Recipient == this.session.Person.Id
-            && invitation.IsValid
+        return invitation.IsValid
+            && Database.IsId(invitation.Database)
+            && invitation.Database != this.session.Vault.Id
             && (knownOwner is null || knownOwner == invitation.Owner.Person)
             && this.session.Keyring.Devices.Any(device => !device.IsRemoved && device.Certificate.Person == invitation.Owner.Person);
     }

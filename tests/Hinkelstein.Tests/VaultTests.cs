@@ -154,7 +154,9 @@ public sealed class VaultTests
 
         await File.WriteAllLinesAsync(log, [lines[1], lines[0], .. lines[2..]]);
 
-        await Assert.ThrowsAsync<InvalidDataException>(obelix.Reopen);
+        await obelix.Reopen();
+        Assert.Empty(obelix.Open.Databases.All);
+        Assert.Equal(1, obelix.Open.Databases.DamagedCount);
     }
 
     [Fact]

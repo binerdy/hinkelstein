@@ -11,6 +11,9 @@ public sealed class DatabaseShelf
 
     public IReadOnlyList<Database> All => [.. this.session.Databases.OrderBy(database => database.Name, StringComparer.CurrentCultureIgnoreCase)];
 
+    // Broken on the disk of this device; a backup or another device brings them back.
+    public int DamagedCount => this.session.DamagedDatabases.Count;
+
     public Database? Find(string id) => this.session.FindDatabase(id);
 
     public Database Create(string name)

@@ -1,16 +1,16 @@
 ﻿namespace Hinkelstein.Core.Foundation.Records;
 
-internal sealed class RecordBook(Func<Change, string, bool> isAllowed)
+internal sealed class RecordBook(IRights rights)
 {
-    private readonly Dictionary<string, Record> records = [];
-    private readonly HashSet<string> purged = [];
+    private readonly Dictionary<RecordKey, Record> records = [];
+    private readonly HashSet<RecordKey> purged = [];
     private readonly List<string> abandonedFiles = [];
 
-    public Record? Find(string id) => this.records.GetValueOrDefault(id);
+    public Record? Find(string kind, string id) => this.records.GetValueOrDefault(new RecordKey(kind, id));
 
     public IEnumerable<Record> OfKind(string kind) => this.records.Values.Where(record => record.Kind == kind);
 
-    public bool IsPurged(string id) => this.purged.Contains(id);
+    public bool IsPurged(RecordKey key) => this.purged.Contains(key);
 
     public IReadOnlyList<string> TakeAbandonedFiles()
     {
@@ -21,40 +21,40 @@ internal sealed class RecordBook(Func<Change, string, bool> isAllowed)
 
     public void Apply(Change change, string author)
     {
-        if (!isAllowed(change, author))
+        if (!rights.MayWrite(change, author))
         {
             return;
         }
 
-        if (change.Kind == Change.PurgeKind)
+        var key = change.Target;
+        if (change.IsPurge)
         {
-            this.purged.Add(change.Record);
-            if (this.records.Remove(change.Record, out var record) && record["file"] is { } file)
+            this.purged.Add(key);
+            if (this.records.Remove(key, out var record))
             {
-                this.abandonedFiles.Add(file);
+                this.Abandon(record["file"]);
+            }
+        }
+        else if (this.purged.Contains(key))
+        {
+            this.Abandon(change.Fields.GetValueOrDefault("file")?.Value);
+        }
+        else
+        {
+            if (!this.records.TryGetValue(key, out var known))
+            {
+                this.records[key] = known = new Record(key.Id, key.Kind);
             }
 
-            return;
-        }
-
-        if (this.purged.Contains(change.Record))
-        {
-            if (change.Fields.GetValueOrDefault("file")?.Value is { } file)
-            {
-                this.abandonedFiles.Add(file);
-            }
-
-            return;
-        }
-
-        if (!this.records.TryGetValue(change.Record, out var known))
-        {
-            this.records[change.Record] = known = new Record(change.Record, change.Kind);
-        }
-
-        if (known.Kind == change.Kind)
-        {
             known.Apply(change, author);
+        }
+    }
+
+    private void Abandon(string? file)
+    {
+        if (file is not null)
+        {
+            this.abandonedFiles.Add(file);
         }
     }
 }

@@ -30,6 +30,18 @@ internal sealed partial class SealedDatabase
         }
     }
 
+    // Changes whose body never arrived. Another device may still have it.
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> Gaps
+    {
+        get
+        {
+            lock (this.gate)
+            {
+                return this.logs.Where(pair => pair.Value.Gaps.Count > 0).ToDictionary(pair => pair.Key, pair => pair.Value.Gaps);
+            }
+        }
+    }
+
     public IReadOnlyList<string> Files => Directory.Exists(this.FilesFolder)
         ? [.. Directory.EnumerateFiles(this.FilesFolder).Where(path => Path.GetExtension(path).Length == 0).Select(path => Path.GetFileName(path))]
         : [];
@@ -75,8 +87,48 @@ internal sealed partial class SealedDatabase
         }
     }
 
-    public bool TryAppend(LogHead head, IReadOnlyList<SealedChange> added)
+    public IReadOnlyDictionary<string, int> LengthsBy(string person)
     {
+        lock (this.gate)
+        {
+            return this.logs.Where(pair => pair.Value.Head?.Certificate.Person == person).ToDictionary(pair => pair.Key, pair => pair.Value.Length);
+        }
+    }
+
+    public IReadOnlyDictionary<int, ReadOnlyMemory<byte>> BodiesAt(string device, IEnumerable<int> places)
+    {
+        lock (this.gate)
+        {
+            var changes = this.logs.GetValueOrDefault(device)?.Changes ?? [];
+            return places.Distinct()
+                .Where(index => index >= 0 && index < changes.Count && changes[index].Body is not null)
+                .ToDictionary(index => index, index => changes[index].Body!.Value);
+        }
+    }
+
+    public bool TryFill(string device, IReadOnlyDictionary<int, ReadOnlyMemory<byte>> bodies)
+    {
+        lock (this.gate)
+        {
+            if (!this.logs.TryGetValue(device, out var log))
+            {
+                return false;
+            }
+
+            var filled = bodies.Where(pair => log.TryFill(pair.Key, pair.Value)).ToList();
+            if (filled.Count > 0)
+            {
+                this.Rewrite(device, log);
+            }
+
+            return filled.Count > 0;
+        }
+    }
+
+    public bool TryAppend(LogHead head, IReadOnlyList<SealedChange> received)
+    {
+        // Only this device knows what it erased itself.
+        List<SealedChange> added = [.. received.Select(change => change with { IsErased = false })];
         lock (this.gate)
         {
             var device = head.Certificate.Device;
@@ -94,7 +146,7 @@ internal sealed partial class SealedDatabase
         }
     }
 
-    public void RemoveBodies(IEnumerable<(string Device, int Index)> places)
+    public void EraseBodies(IEnumerable<(string Device, int Index)> places)
     {
         lock (this.gate)
         {
@@ -103,10 +155,10 @@ internal sealed partial class SealedDatabase
                 var log = this.logs[group.Key];
                 foreach (var (_, index) in group)
                 {
-                    log.RemoveBody(index);
+                    log.Erase(index);
                 }
 
-                SafeFile.Replace(this.LogPath(group.Key), Encoding.UTF8.GetBytes(string.Concat(log.Changes.Select(ToLine))));
+                this.Rewrite(group.Key, log);
             }
         }
     }
@@ -122,6 +174,11 @@ internal sealed partial class SealedDatabase
     // The marker keeps other devices that still have the file from sending it back.
     public void DeleteFile(string name)
     {
+        if (!SafeName().IsMatch(name))
+        {
+            return;
+        }
+
         SafeFile.Replace(this.GonePath(name), []);
         File.Delete(this.FilePath(name));
     }
@@ -171,6 +228,9 @@ internal sealed partial class SealedDatabase
             this.logs[device] = log;
         }
     }
+
+    private void Rewrite(string device, DeviceLog log) =>
+        SafeFile.Replace(this.LogPath(device), Encoding.UTF8.GetBytes(string.Concat(log.Changes.Select(ToLine))));
 
     private void WriteChanges(string device, int expectedLines, IReadOnlyList<SealedChange> added)
     {

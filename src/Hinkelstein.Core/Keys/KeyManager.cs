@@ -41,7 +41,7 @@ public sealed class KeyManager
     // Keys added where their version could not be read get it as soon as they are used elsewhere.
     public void NoteFirmware()
     {
-        var (slotId, firmware) = this.session.OpenedBy;
+        var (slotId, firmware) = (this.session.OpenedBy.Slot, this.session.OpenedBy.Firmware);
         if (firmware is not null && this.YubiKeys.Any(slot => slot.Id == slotId && slot.Firmware is null))
         {
             this.session.ReplaceLock(this.Slots.Select(slot => slot.Id == slotId ? slot with { Firmware = firmware } : slot));
@@ -57,8 +57,7 @@ public sealed class KeyManager
         }
 
         confirmation.Use();
-        this.session.RotateKeyringKey();
-        this.session.ReplaceLock(this.Slots.Where(slot => slot.Id != slotId));
+        this.session.ReplaceLock(this.Slots.Where(slot => slot.Id != slotId), withNewKey: true);
         foreach (var database in this.session.Databases.Where(database => database.IsMine))
         {
             this.session.RotateKeys(database);

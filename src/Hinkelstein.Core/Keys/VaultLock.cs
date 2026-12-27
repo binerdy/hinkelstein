@@ -2,11 +2,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hinkelstein.Core.Foundation.Cryptography;
+using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Records;
 using Hinkelstein.Core.Foundation.Storage;
 
 namespace Hinkelstein.Core.Keys;
 
+// Anyone who has a copy knows the public keys of the slots and could seal keys of their own for them.
+// So it counts only with the signature of the person, whose key lies inside the vault.
 internal sealed record VaultLock(
     string Vault,
     ReadOnlyMemory<byte> Salt,
@@ -14,9 +17,11 @@ internal sealed record VaultLock(
     IReadOnlyList<string> RemovedSlots,
     IReadOnlyList<string> Ancestors,
     ReadOnlyMemory<byte> SealedKeys,
-    ReadOnlyMemory<byte> Proof)
+    ReadOnlyMemory<byte> PersonKey,
+    ReadOnlyMemory<byte> Signature)
 {
     private const int RememberedAncestors = 200;
+    private const string Context = "vault lock";
 
     [JsonIgnore]
     public string Version => Fingerprint.Of(JsonSerializer.SerializeToUtf8Bytes(this, KeysJson.Default.VaultLock));
@@ -25,8 +30,12 @@ internal sealed record VaultLock(
     public IReadOnlyList<ReadOnlyMemory<byte>> Credentials =>
         [.. this.Slots.Where(slot => slot.Kind == KeySlotKind.YubiKey).Select(slot => slot.Credential)];
 
-    public static VaultLock Create(string vault, ReadOnlyMemory<byte> salt, IReadOnlyList<KeySlot> slots, KeyChain keys) =>
-        Seal(vault, salt, slots, [], [], keys);
+    public static VaultLock Create(string vault, ReadOnlyMemory<byte> salt, IReadOnlyList<KeySlot> slots, KeyChain keys, PersonIdentity person) =>
+        Seal(vault, salt, slots, [], [], keys, person);
+
+    public bool IsSignedBy(string person) =>
+        Fingerprint.Of(this.PersonKey.Span) == person
+        && HybridSigningKey.Verify(this.PersonKey.Span, Statement(this), this.Signature.Span, Context);
 
     public bool DescendsFrom(VaultLock other) => this.Ancestors.Contains(other.Version);
 
@@ -34,27 +43,21 @@ internal sealed record VaultLock(
     {
         var slot = this.Slots.First(candidate => candidate.Id == slotId);
         using var vaultKey = slotKey.Open(slot.SealedVaultKey.Span, SlotContext(this.Vault, slotId));
-
-        // Without this check, someone could slip in a slot of their own and receive the next vault key.
-        if (!CryptographicOperations.FixedTimeEquals(ProofOf(vaultKey, this), this.Proof.Span))
-        {
-            throw new CryptographicException("The list of keys was changed from outside.");
-        }
-
         using var exported = SealedBox.Open(vaultKey.Span, this.SealedKeys.Span, KeysContext(this.Vault));
         return KeyChain.From(JsonSerializer.Deserialize(exported.Span, CoreJson.Default.DictionaryStringByteArray)!);
     }
 
-    public VaultLock Replace(IEnumerable<KeySlot> slots, KeyChain keys) =>
+    public VaultLock Replace(IEnumerable<KeySlot> slots, KeyChain keys, PersonIdentity person) =>
         Seal(
             this.Vault,
             this.Salt,
             [.. slots],
             [.. this.RemovedSlots.Union(this.Slots.Select(slot => slot.Id).Except(slots.Select(slot => slot.Id)))],
             [.. this.Ancestors.Append(this.Version).TakeLast(RememberedAncestors)],
-            keys);
+            keys,
+            person);
 
-    public VaultLock MergeWith(VaultLock other, KeyChain keys)
+    public VaultLock MergeWith(VaultLock other, KeyChain keys, PersonIdentity person)
     {
         var removed = this.RemovedSlots.Union(other.RemovedSlots).ToList();
         return Seal(
@@ -63,7 +66,8 @@ internal sealed record VaultLock(
             [.. this.Slots.UnionBy(other.Slots, slot => slot.Id).Where(slot => !removed.Contains(slot.Id))],
             removed,
             [.. this.Ancestors.Union(other.Ancestors).Append(this.Version).Append(other.Version).TakeLast(RememberedAncestors)],
-            keys);
+            keys,
+            person);
     }
 
     private static VaultLock Seal(
@@ -72,7 +76,8 @@ internal sealed record VaultLock(
         IReadOnlyList<KeySlot> slots,
         IReadOnlyList<string> removed,
         IReadOnlyList<string> ancestors,
-        KeyChain keys)
+        KeyChain keys,
+        PersonIdentity person)
     {
         using var vaultKey = SecretBytes.Random(KeyDerivation.KeySize);
         var exported = JsonSerializer.SerializeToUtf8Bytes(keys.Export(), CoreJson.Default.DictionaryStringByteArray);
@@ -83,17 +88,14 @@ internal sealed record VaultLock(
             removed,
             ancestors,
             SealedBox.Seal(vaultKey.Span, exported, KeysContext(vault)),
+            person.Signing.PublicKey,
             default);
         CryptographicOperations.ZeroMemory(exported);
-        return draft with { Proof = ProofOf(vaultKey, draft) };
+        return draft with { Signature = person.Signing.Sign(Statement(draft), Context) };
     }
 
-    private static byte[] ProofOf(SecretBytes vaultKey, VaultLock content)
-    {
-        using var key = KeyDerivation.Derive(vaultKey.Span, "hinkelstein/vault-lock/proof/v1");
-        return HMACSHA256.HashData(
-            key.Span, JsonSerializer.SerializeToUtf8Bytes(content with { Proof = default }, KeysJson.Default.VaultLock));
-    }
+    private static byte[] Statement(VaultLock content) =>
+        JsonSerializer.SerializeToUtf8Bytes(content with { Signature = default }, KeysJson.Default.VaultLock);
 
     private static string SlotContext(string vault, string slot) => $"slot|{vault}|{slot}";
 

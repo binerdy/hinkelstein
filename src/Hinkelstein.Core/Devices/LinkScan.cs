@@ -45,7 +45,8 @@ public static class LinkScan
 
             var isUsable = welcome is { NewCertificate.IsValid: true, VaultLock: not null }
                 && welcome.NewCertificate.Person == other.Certificate?.Person
-                && welcome.NewCertificate.DeviceKey.Span.SequenceEqual(key.PublicKey.Span);
+                && welcome.NewCertificate.DeviceKey.Span.SequenceEqual(key.PublicKey.Span)
+                && welcome.VaultLock.IsSignedBy(welcome.NewCertificate.Person);
             if (!isUsable)
             {
                 throw new LinkRefusedException("The other device did not hand over a vault.");
