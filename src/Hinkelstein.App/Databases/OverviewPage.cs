@@ -21,8 +21,7 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     [NotifyPropertyChangedFor(nameof(IsSearching))]
     public partial string Search { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial IReadOnlyList<EntryItem> Results { get; private set; } = [];
+    public EntryList Results { get; } = new(workspace);
 
     [ObservableProperty]
     public partial bool HasTooFewKeys { get; private set; }
@@ -51,9 +50,6 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     private void OpenDatabase(DatabaseCard card) => workspace.Navigator.Go(new DatabasePage(workspace, card.Database.Id));
 
     [RelayCommand]
-    private void OpenEntry(EntryItem item) => workspace.Navigator.Go(new EntryPage(workspace, item.Database.Id, item.Entry.Id));
-
-    [RelayCommand]
     private void OpenKeys() => workspace.Navigator.Go(new SecurityKeysPage(workspace));
 
     [RelayCommand]
@@ -75,10 +71,10 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     partial void OnSearchChanged(string value) => this.FindResults();
 
     private void FindResults() =>
-        this.Results = this.IsSearching
+        this.Results.Show(this.IsSearching
             ? [.. workspace.Open.Databases.All
                 .SelectMany(database => database.Entries.Select(entry => new EntryItem(database, entry, ShowsDatabase: true)))
                 .Where(item => item.Matches(this.Search))
                 .Take(ShownResults)]
-            : [];
+            : []);
 }

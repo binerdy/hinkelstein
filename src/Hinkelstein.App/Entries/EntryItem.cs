@@ -20,6 +20,10 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public string LastUsed => this.Entry.LastUsedAt is null ? string.Empty : Texts.Ago(this.Entry.LastUsedAt);
 
+    public bool CanCopyUserName => this.Entry.UserName.Length > 0;
+
+    public bool CanCopyPassword => this.Entry.Password.Length > 0 && !this.Entry.UseOnly;
+
     public bool HasConflict => this.Entry.Conflicts.Count > 0;
 
     public bool Matches(string search) =>

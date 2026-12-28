@@ -66,11 +66,14 @@ public sealed class AppTests : IDisposable
             personal.Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Group = "Shops" });
             vault.Databases.Create("Family");
         });
-        Assert.IsType<OverviewPage>(workspace.Navigator.Current);
+        var overview = Assert.IsType<OverviewPage>(workspace.Navigator.Current);
         Picture("3-overview");
+        overview.Search = "obelix";
+        Picture("3-overview-search");
 
         workspace.Navigator.Go(new DatabasePage(workspace, personal.Id));
         Picture("4-database");
+        AssertFits(window);
         workspace.Navigator.Go(new EntryPage(workspace, personal.Id, personal.Entries.First(entry => entry.Title == "Mail").Id));
         ((EntryPage)workspace.Navigator.Current).Fields[1].RevealCommand.Execute(null);
         Picture("5-entry");
@@ -172,6 +175,31 @@ public sealed class AppTests : IDisposable
     });
 
     [Fact]
+    public Task A_password_can_be_copied_from_the_list_unless_it_may_only_be_used() => Run(async () =>
+    {
+        string? copied = null;
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
+        var personal = workspace.Open.Databases.All[0];
+        workspace.Change(_ =>
+        {
+            personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
+            personal.Add(new EntryDraft { Title = "Server", Password = "basalt", UseOnly = true });
+        });
+        var page = new DatabasePage(workspace, personal.Id);
+        workspace.Navigator.Go(page);
+        EntryItem Item(string title) => page.Entries.Items.Single(item => item.Title == title);
+
+        await page.Entries.CopyUserNameCommand.ExecuteAsync(Item("Mail"));
+        Assert.Equal("obelix", copied);
+        Assert.Empty(personal.UsesOf(Item("Mail").Entry.Id));
+        await page.Entries.CopyPasswordCommand.ExecuteAsync(Item("Mail"));
+        Assert.Equal("granite", copied);
+        Assert.Equal(UseKind.Copied, Assert.Single(personal.UsesOf(Item("Mail").Entry.Id)).Kind);
+        Assert.False(Item("Server").CanCopyPassword);
+        Assert.False(Item("Server").CanCopyUserName);
+    });
+
+    [Fact]
     public Task A_program_signs_only_after_two_questions_and_a_touch() => Run(async () =>
     {
         var yubiKey = new FakeYubiKey();
@@ -241,7 +269,7 @@ public sealed class AppTests : IDisposable
     public Task Losing_sight_of_the_recovery_code_leads_to_a_new_one() => Run(async () =>
     {
         var platform = new TestPlatform(this.folder, new FakeYubiKey());
-        await using var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        await using var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, platform.CopySecret));
         workspace.Start();
         await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
         var lost = Assert.IsType<RecoveryCodePage>(workspace.Navigator.Current).Code;
@@ -380,7 +408,7 @@ public sealed class AppTests : IDisposable
 
     private static async Task<Workspace> CreateVaultAsync(IPlatform platform)
     {
-        var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, platform.CopySecret));
         workspace.Start();
         await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
         var recovery = (RecoveryCodePage)workspace.Navigator.Current;

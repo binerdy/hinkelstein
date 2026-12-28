@@ -22,6 +22,8 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public bool HasShell => false;
 
+    public Action<string>? Copied { get; init; }
+
     public string? CodeInSight { get; set; }
 
     public bool CanScanCodes => this.CodeInSight is not null;
@@ -44,7 +46,11 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
     {
     }
 
-    public bool CopySecret(string secret, TimeSpan lifetime) => false;
+    public bool CopySecret(string secret, TimeSpan lifetime)
+    {
+        this.Copied?.Invoke(secret);
+        return this.Copied is not null;
+    }
 
     public void BringToFront()
     {

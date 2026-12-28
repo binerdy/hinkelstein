@@ -138,6 +138,8 @@
   "entry.password": "Passwort",
   "entry.reveal": "Zeigen oder verbergen",
   "entry.copy": "Kopieren",
+  "entry.copyUserName": "Benutzernamen kopieren",
+  "entry.copyPassword": "Passwort kopieren",
   "entry.copied": "{0} kopiert. Wird in {1} Sekunden gelöscht.",
   "entry.inBin": "In den Papierkorb verschoben.",
   "entry.needsTitle": "Gib dem Eintrag einen Titel.",

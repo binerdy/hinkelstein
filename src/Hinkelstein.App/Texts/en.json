@@ -138,6 +138,8 @@
   "entry.password": "Password",
   "entry.reveal": "Show or hide",
   "entry.copy": "Copy",
+  "entry.copyUserName": "Copy user name",
+  "entry.copyPassword": "Copy password",
   "entry.copied": "{0} copied. It is cleared in {1} seconds.",
   "entry.inBin": "Moved to the recycle bin.",
   "entry.needsTitle": "Give the entry a title.",

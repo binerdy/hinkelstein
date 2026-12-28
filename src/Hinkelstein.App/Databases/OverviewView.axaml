@@ -28,25 +28,9 @@
           <Button Grid.Column="1" Classes="danger" Command="{Binding OpenKeysCommand}" Content="{f:Text keys.addShort}" />
         </Grid>
       </Border>
-      <ItemsControl ItemsSource="{Binding Results}" IsVisible="{Binding IsSearching}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="entries:EntryItem">
-            <Button Classes="row" Command="{Binding $parent[ItemsControl].((databases:OverviewPage)DataContext).OpenEntryCommand}" CommandParameter="{Binding}">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <Border Classes="badge"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding HasConflict}" />
-                  <TextBlock Classes="soft" Text="{Binding LastUsed}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Grid>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <Panel IsVisible="{Binding IsSearching}">
+        <entries:EntryListView DataContext="{Binding Results}" />
+      </Panel>
       <ItemsControl ItemsSource="{Binding Databases}" IsVisible="{Binding !IsSearching}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>

@@ -20,14 +20,10 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     [ObservableProperty]
     public partial string Search { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
-    public partial IReadOnlyList<EntryItem> Entries { get; private set; } = [];
+    public EntryList Entries { get; } = new(workspace);
 
     [ObservableProperty]
     public partial int PasswordsToChange { get; private set; }
-
-    public bool IsEmpty => this.Entries.Count == 0;
 
     public bool HasGroups => this.Groups.Count > 0;
 
@@ -51,9 +47,6 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     }
 
     [RelayCommand]
-    private void OpenEntry(EntryItem item) => workspace.Navigator.Go(new EntryPage(workspace, id, item.Entry.Id));
-
-    [RelayCommand]
     private void OpenSettings() => workspace.Navigator.Go(new DatabaseSettingsPage(workspace, id));
 
     [RelayCommand]
@@ -69,9 +62,9 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     private void Find()
     {
         this.Groups = [.. (this.Database?.Groups ?? []).Select(group => new GroupChip(group, group == this.Group))];
-        this.Entries = [.. (this.Database?.Entries ?? [])
+        this.Entries.Show((this.Database?.Entries ?? [])
             .Where(entry => this.Group is null || entry.Group == this.Group)
             .Select(entry => new EntryItem(this.Database!, entry, ShowsDatabase: false))
-            .Where(item => item.Matches(this.Search))];
+            .Where(item => item.Matches(this.Search)));
     }
 }
