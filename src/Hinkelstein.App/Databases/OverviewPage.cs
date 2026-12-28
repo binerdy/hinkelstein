@@ -4,6 +4,7 @@ using Hinkelstein.App.Entries;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 using Hinkelstein.App.SecurityKeys;
+using Hinkelstein.App.Welcome;
 
 namespace Hinkelstein.App.Databases;
 
@@ -27,6 +28,9 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     public partial bool HasTooFewKeys { get; private set; }
 
     [ObservableProperty]
+    public partial bool IsRecoveryCodeMissing { get; private set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDamage))]
     public partial string Damage { get; private set; } = string.Empty;
 
@@ -38,6 +42,7 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     {
         this.Databases = [.. workspace.Open.Databases.All.Select(database => new DatabaseCard(database, workspace.Open))];
         this.HasTooFewKeys = workspace.Open.Keys.HasTooFewKeys;
+        this.IsRecoveryCodeMissing = workspace.Settings.Current.IsRecoveryCodeMissing;
         this.Damage = workspace.Open.Databases.DamagedCount is var count and > 0 ? Texts.Format("overview.damaged", count) : string.Empty;
         this.FindResults();
     }
@@ -50,6 +55,9 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
 
     [RelayCommand]
     private void OpenKeys() => workspace.Navigator.Go(new SecurityKeysPage(workspace));
+
+    [RelayCommand]
+    private Task ReplaceRecoveryCodeAsync() => new RecoveryCodeDesk(workspace).ReplaceAsync();
 
     [RelayCommand]
     private async Task AddAsync()

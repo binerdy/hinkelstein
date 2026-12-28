@@ -16,6 +16,12 @@
       <Border Classes="warning" IsVisible="{Binding HasDamage}">
         <TextBlock Text="{Binding Damage}" />
       </Border>
+      <Border Classes="warning" IsVisible="{Binding IsRecoveryCodeMissing}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{f:Text recovery.missing}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="danger" Command="{Binding ReplaceRecoveryCodeCommand}" Content="{f:Text recovery.new}" />
+        </Grid>
+      </Border>
       <Border Classes="warning" IsVisible="{Binding HasTooFewKeys}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <TextBlock Text="{f:Text keys.tooFew}" VerticalAlignment="Center" />

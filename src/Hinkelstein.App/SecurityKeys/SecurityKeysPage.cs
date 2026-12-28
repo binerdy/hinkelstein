@@ -77,14 +77,5 @@ public sealed partial class SecurityKeysPage(Workspace workspace) : Page
         confirmation => workspace.Open.Keys.Remove(row.Slot.Id, confirmation));
 
     [RelayCommand]
-    private async Task ReplaceRecoveryCodeAsync()
-    {
-        var code = string.Empty;
-        if (await workspace.ConfirmAsync(
-            new Question { Title = Texts.Get("recovery.replace"), Message = Texts.Get("recovery.replaceHelp"), Accept = Texts.Get("next"), IsDestructive = true },
-            confirmation => code = workspace.Open.Keys.ReplaceRecoveryCode(confirmation)))
-        {
-            workspace.Navigator.Go(new RecoveryCodePage(workspace, code, workspace.Navigator.Back));
-        }
-    }
+    private Task ReplaceRecoveryCodeAsync() => new RecoveryCodeDesk(workspace).ReplaceAsync();
 }

@@ -120,6 +120,38 @@ public sealed class AppTests : IDisposable
     });
 
     [Fact]
+    public Task Losing_sight_of_the_recovery_code_leads_to_a_new_one() => Run(async () =>
+    {
+        var platform = new TestPlatform(this.folder, new FakeYubiKey());
+        await using var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        workspace.Start();
+        await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
+        var lost = Assert.IsType<RecoveryCodePage>(workspace.Navigator.Current).Code;
+        Assert.Equal(TimeSpan.FromMinutes(15), workspace.Patience);
+
+        platform.LeaveApp();
+        await workspace.UnlockAsync();
+        var overview = Assert.IsType<OverviewPage>(workspace.Navigator.Current);
+        Assert.True(overview.IsRecoveryCodeMissing);
+        Assert.Equal(TimeSpan.FromMinutes(1), workspace.Patience);
+
+        var replacing = overview.ReplaceRecoveryCodeCommand.ExecuteAsync(null);
+        (await QuestionAsync(workspace)).Yes();
+        await replacing;
+        var recovery = Assert.IsType<RecoveryCodePage>(workspace.Navigator.Current);
+        recovery.LastCharacters = recovery.Code[^4..];
+        recovery.FinishCommand.Execute(null);
+        Assert.Same(overview, workspace.Navigator.Current);
+        Assert.False(overview.IsRecoveryCodeMissing);
+
+        workspace.Lock();
+        await workspace.UnlockAsync(lost);
+        Assert.False(workspace.IsOpen);
+        await workspace.UnlockAsync(recovery.Code);
+        Assert.True(workspace.IsOpen);
+    });
+
+    [Fact]
     public Task The_phone_fills_and_saves_one_login_per_YubiKey_confirmation_and_the_vault_stays_locked() => Run(async () =>
     {
         const string Page = "https://shop.example";

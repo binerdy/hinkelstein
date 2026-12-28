@@ -34,7 +34,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Settings = new SettingsFile(platform.DataFolder);
         this.Place = new VaultPlace(Path.Combine(platform.DataFolder, "vault"), platform.Protection, TimeProvider.System);
         this.SecurityKey = platform.CreateSecurityKey(this.Dialogs);
-        this.idleLock = new IdleLock(this.ChoosePatience, this.LockOrStop);
+        this.idleLock = new IdleLock(() => this.Patience, this.LockOrStop);
         this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
         platform.Left += (_, _) => this.NoteLeaving();
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
@@ -71,6 +71,14 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public string LastBackupProblem { get; private set; } = string.Empty;
 
     internal ISecurityKey SecurityKey { get; }
+
+    // Linking waits for another device without a touch on this one.
+    internal TimeSpan Patience => (this.Activity.IsBusy, this.hasLeft) switch
+    {
+        (false, _) => this.Navigator.Current?.Patience ?? TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes),
+        (true, true) => PatienceAfterLeaving,
+        _ => LinkOffer.Lifetime,
+    };
 
     public void Start()
     {
@@ -264,14 +272,6 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
         this.Navigator.Current?.Refresh();
     }
-
-    // Linking waits for another device without a touch on this one.
-    private TimeSpan ChoosePatience() => (this.Activity.IsBusy, this.hasLeft) switch
-    {
-        (false, _) => TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes),
-        (true, true) => PatienceAfterLeaving,
-        _ => LinkOffer.Lifetime,
-    };
 
     private void NoteLeaving()
     {

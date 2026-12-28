@@ -11,6 +11,9 @@ public sealed partial class RecoveryCodePage(Workspace workspace, string code, A
 
     public override string Title => Texts.Get("recovery.title");
 
+    // Fetching paper and writing down the code takes a while.
+    public override TimeSpan? Patience => TimeSpan.FromMinutes(15);
+
     public string Code { get; } = code;
 
     [ObservableProperty]

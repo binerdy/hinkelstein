@@ -31,6 +31,10 @@ Install Hinkelstein on a new one, choose **Restore a backup** and touch your Yub
 
 **Manage database → Stop sharing**, then change the passwords Hinkelstein lists.
 
+## I have not written down my recovery code
+
+**YubiKeys → Create a new recovery code.** Have pen and paper ready. The old code stops working.
+
 ## Someone may know my recovery code
 
 **YubiKeys → Create a new recovery code.** Then delete old backups, because they still open with the old code.

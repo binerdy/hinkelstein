@@ -35,7 +35,7 @@ public sealed partial class WelcomePage(Workspace workspace) : Page
         workspace.Door!.Enter(created.Open);
         workspace.Open.Profile.Rename(this.UserName);
         workspace.Open.Databases.Create(Texts.Get("database.first"));
-        workspace.Navigator.Start(new RecoveryCodePage(workspace, created.RecoveryCode, () => workspace.Enter(isByRecoveryCode: false)));
+        workspace.Navigator.Start(new RecoveryCodeDesk(workspace).Show(created.RecoveryCode, () => workspace.Enter(isByRecoveryCode: false)));
     }
 
     [RelayCommand]

@@ -25,7 +25,7 @@ macOS and iPhone are planned. See [Limits](Limits).
 1. Choose **Start with a new vault**.
 2. Enter your name (people you share with see it) and a name for the device.
 3. Enter your PIN and touch the YubiKey. It asks twice: once to register it, once to prove that it works.
-4. **Write the recovery code on paper.** Hinkelstein never shows it again. To check, it asks for the last four characters.
+4. **Write the recovery code on paper.** Hinkelstein never shows it again. To check, it asks for the last four characters. Take your time: the page stays open for 15 minutes. Missed it? The overview offers you a new one.
 
 > Do not photograph the recovery code and do not store it on a computer. It opens everything without a YubiKey.
 

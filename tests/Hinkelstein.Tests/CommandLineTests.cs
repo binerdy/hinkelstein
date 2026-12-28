@@ -76,6 +76,7 @@ public sealed class CommandLineTests
     [Fact]
     public async Task The_browser_gets_a_login_through_hink()
     {
+        Assert.SkipWhen(Process.GetProcessesByName("Hinkelstein").Length > 0, "The request would reach the Hinkelstein that is running on this computer.");
         await using var hub = new ShellHub((request, _) => Task.FromResult(request is WebsiteRequest { Page: "https://mail.example" }
             ? ShellAnswer.Of("obelix", "wild-böar")
             : ShellAnswer.Failed(ShellProblem.NotFound)));

@@ -8,6 +8,8 @@ public sealed record AppSettings
 
     public int LockAfterMinutes { get; init; } = 1;
 
+    public bool IsRecoveryCodeMissing { get; init; }
+
     public string? BackupFolder { get; init; }
 
     public string? BackupFolderName { get; init; }
