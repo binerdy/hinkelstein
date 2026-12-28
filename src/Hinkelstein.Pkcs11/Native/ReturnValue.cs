@@ -1,0 +1,30 @@
+﻿namespace Hinkelstein.Pkcs11.Native;
+
+internal enum ReturnValue : uint
+{
+    Ok = 0x00,
+    SlotInvalid = 0x03,
+    GeneralError = 0x05,
+    ArgumentsBad = 0x07,
+    AttributeSensitive = 0x11,
+    AttributeTypeInvalid = 0x12,
+    DeviceError = 0x30,
+    FunctionCanceled = 0x50,
+    FunctionNotSupported = 0x54,
+    KeyHandleInvalid = 0x60,
+    KeyTypeInconsistent = 0x63,
+    MechanismInvalid = 0x70,
+    MechanismParameterInvalid = 0x71,
+    ObjectHandleInvalid = 0x82,
+    OperationActive = 0x90,
+    OperationNotInitialized = 0x91,
+    DataInvalid = 0x20,
+    SessionHandleInvalid = 0xB3,
+    TokenNotPresent = 0xE0,
+    UserAlreadyLoggedIn = 0x100,
+    UserNotLoggedIn = 0x101,
+    BufferTooSmall = 0x150,
+    NotInitialized = 0x190,
+    AlreadyInitialized = 0x191,
+    FunctionRejected = 0x200,
+}

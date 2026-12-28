@@ -1,0 +1,47 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+using Org.BouncyCastle.Asn1.X509;
+using Org.BouncyCastle.Crypto.Operators;
+using Org.BouncyCastle.Security;
+using Org.BouncyCastle.Security.Certificates;
+using Org.BouncyCastle.X509;
+
+namespace Hinkelstein.Core.Foundation.Cryptography;
+
+// The certificate of a key, followed by those that vouch for it.
+internal sealed class CertificateChain(IReadOnlyList<X509Certificate> certificates)
+{
+    public static CertificateChain Read(string pem)
+    {
+        try
+        {
+            var certificates = new X509CertificateParser().ReadCertificates(Encoding.ASCII.GetBytes(pem));
+            return certificates.Count > 0 ? new CertificateChain([.. certificates]) : throw new CryptographicException("There is no certificate in this text.");
+        }
+        catch (Exception exception) when (exception is CertificateException or IOException or ArgumentException)
+        {
+            throw new CryptographicException("The certificate cannot be read.", exception);
+        }
+    }
+
+    // Signed by the key itself: enough where others only check that the signer stays the same, such as Android.
+    public static CertificateChain CreateSelfSigned(PrivateKey key, string name, DateTimeOffset now, int years)
+    {
+        var random = new SecureRandom();
+        var generator = new X509V3CertificateGenerator();
+        var subject = new X509Name([X509Name.CN], [name]);
+        generator.SetSerialNumber(new Org.BouncyCastle.Math.BigInteger(127, random).Add(Org.BouncyCastle.Math.BigInteger.One));
+        generator.SetIssuerDN(subject);
+        generator.SetSubjectDN(subject);
+        generator.SetNotBefore(now.AddDays(-1).UtcDateTime);
+        generator.SetNotAfter(now.AddYears(years).UtcDateTime);
+        generator.SetPublicKey(key.PublicKey);
+        return new CertificateChain([generator.Generate(new Asn1SignatureFactory(key.CertificateAlgorithm, key.Key, random))]);
+    }
+
+    public bool BelongsTo(PrivateKey key) => certificates[0].GetPublicKey().Equals(key.PublicKey);
+
+    public IReadOnlyList<ReadOnlyMemory<byte>> Export() => [.. certificates.Select(certificate => (ReadOnlyMemory<byte>)certificate.GetEncoded())];
+
+    public string Print() => string.Join('\n', this.Export().Select(certificate => PemEncoding.WriteString("CERTIFICATE", certificate.Span)));
+}

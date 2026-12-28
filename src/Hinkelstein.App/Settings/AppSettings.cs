@@ -17,4 +17,6 @@ public sealed record AppSettings
     public bool AnswersPrograms { get; init; } = true;
 
     public bool AnswersSsh { get; init; } = true;
+
+    public bool AnswersSigning { get; init; } = true;
 }

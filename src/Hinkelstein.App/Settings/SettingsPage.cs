@@ -19,6 +19,7 @@ public sealed partial class SettingsPage : Page
         this.LockTime = this.LockTimes.FirstOrDefault(option => Equals(option.Value, settings.LockAfterMinutes)) ?? this.LockTimes[0];
         this.AnswersPrograms = settings.AnswersPrograms;
         this.AnswersSsh = settings.AnswersSsh;
+        this.AnswersSigning = settings.AnswersSigning;
     }
 
     public override string Title => Texts.Get("settings.title");
@@ -64,6 +65,9 @@ public sealed partial class SettingsPage : Page
 
     [ObservableProperty]
     public partial bool AnswersSsh { get; set; }
+
+    [ObservableProperty]
+    public partial bool AnswersSigning { get; set; }
 
     public override void Refresh() => _ = this.ShowLastBackupAsync();
 
@@ -122,6 +126,8 @@ public sealed partial class SettingsPage : Page
     partial void OnAnswersProgramsChanged(bool value) => this.Save(settings => settings with { AnswersPrograms = value });
 
     partial void OnAnswersSshChanged(bool value) => this.Save(settings => settings with { AnswersSsh = value });
+
+    partial void OnAnswersSigningChanged(bool value) => this.Save(settings => settings with { AnswersSigning = value });
 
     private void Save(Func<AppSettings, AppSettings> change)
     {

@@ -55,6 +55,10 @@
         <TextBox Classes="mono" Text="{Binding PrivateKey}" AcceptsReturn="True" MaxHeight="160" FontSize="12" />
         <TextBlock Text="{f:Text field.publicKey}" />
         <TextBox Classes="mono" Text="{Binding PublicKey}" AcceptsReturn="True" MaxHeight="160" FontSize="12" />
+        <TextBlock Text="{f:Text field.certificate}" />
+        <TextBox Classes="mono" Text="{Binding Certificate}" AcceptsReturn="True" MaxHeight="160" FontSize="12" />
+        <Button Classes="chip" Command="{Binding CreateCertificateCommand}" Content="{f:Text keyPair.certificate}" />
+        <TextBlock Classes="soft" Text="{f:Text keyPair.certificateHelp}" />
         <CheckBox IsChecked="{Binding IsUseOnly}" Content="{f:Text entry.useOnly}" />
         <TextBlock Classes="soft" Text="{f:Text entry.useOnlyHelp}" />
       </StackPanel>

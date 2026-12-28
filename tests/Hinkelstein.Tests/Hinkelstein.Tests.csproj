@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -21,6 +22,7 @@
     <ProjectReference Include="..\..\src\Hinkelstein.App\Hinkelstein.App.csproj" />
     <ProjectReference Include="..\..\src\Hinkelstein.Cli\Hinkelstein.Cli.csproj" />
     <ProjectReference Include="..\..\src\Hinkelstein.Core\Hinkelstein.Core.csproj" />
+    <ProjectReference Include="..\..\src\Hinkelstein.Pkcs11\Hinkelstein.Pkcs11.csproj" />
   </ItemGroup>
 
 </Project>

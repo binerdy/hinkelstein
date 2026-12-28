@@ -122,8 +122,18 @@ dotnet_diagnostic.CA1720.severity = none
 dotnet_diagnostic.CA1815.severity = none
 dotnet_diagnostic.S6640.severity = none
 
+[src/Hinkelstein.Pkcs11/**.cs]
+# The C interface of the standard dictates pointers, unsigned numbers and parameters nobody uses.
+dotnet_diagnostic.CA1028.severity = none
+dotnet_diagnostic.CA1064.severity = none
+dotnet_diagnostic.CA1815.severity = none
+dotnet_diagnostic.IDE0060.severity = none
+dotnet_diagnostic.S3871.severity = none
+dotnet_diagnostic.S6640.severity = none
+
 [tests/**.cs]
 # Test names are sentences, and the test owns what it creates.
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.S6640.severity = none
 dotnet_diagnostic.xUnit1051.severity = none

@@ -48,6 +48,7 @@
           <ComboBox ItemsSource="{Binding LockTimes}" SelectedItem="{Binding LockTime}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
           <ToggleSwitch IsChecked="{Binding AnswersPrograms}" Content="{f:Text settings.programs}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
           <ToggleSwitch IsChecked="{Binding AnswersSsh}" Content="{f:Text settings.ssh}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
+          <ToggleSwitch IsChecked="{Binding AnswersSigning}" Content="{f:Text settings.signing}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
         </StackPanel>
       </Border>
 
