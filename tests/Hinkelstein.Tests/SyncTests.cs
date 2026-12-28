@@ -1,5 +1,6 @@
 ﻿using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Syncing;
 using Hinkelstein.Tests.Support;
 
 namespace Hinkelstein.Tests;
@@ -7,6 +8,32 @@ namespace Hinkelstein.Tests;
 public sealed class SyncTests
 {
     private static readonly EntryDraft Mail = new() { Title = "Mail", UserName = "obelix", Password = "wild-boar-4711" };
+
+    [Fact]
+    public async Task Stopping_waits_for_a_conversation_that_is_just_ending()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        await using var here = new SyncHub(phone.Vault, "1");
+        var there = new SyncHub(laptop.Vault, "1");
+        there.Start();
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var lastWords = new ManualResetEventSlim();
+        there.Synced += (_, _) =>
+        {
+            ending.SetResult();
+            lastWords.Wait();
+        };
+
+        await here.SyncWithAsync(laptop.Vault.DeviceId, "127.0.0.1", there.Port, default);
+        await ending.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var stopping = there.DisposeAsync().AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+
+        Assert.False(stopping.IsCompleted);
+        lastWords.Set();
+        await stopping.WaitAsync(TimeSpan.FromSeconds(10));
+    }
 
     [Fact]
     public async Task A_new_device_of_mine_gets_everything()

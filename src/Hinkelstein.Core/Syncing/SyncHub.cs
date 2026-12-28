@@ -29,6 +29,7 @@ public sealed class SyncHub : IAsyncDisposable
     private readonly UdpClient beacons;
     private readonly CancellationTokenSource stopping = new();
     private readonly ConcurrentDictionary<string, PeerPresence> peers = [];
+    private readonly ConcurrentDictionary<Task, string> conversations = [];
     private readonly SemaphoreSlim oneAtATime = new(1);
     private readonly SemaphoreSlim handshakes = new(MostStrangersAtOnce);
     private Task running = Task.CompletedTask;
@@ -74,6 +75,9 @@ public sealed class SyncHub : IAsyncDisposable
         this.listener.Dispose();
         this.beacons.Dispose();
         await this.running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        // The last words of a conversation still go into the vault, which may be gone right after this.
+        await Task.WhenAll(this.conversations.Keys).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         this.stopping.Dispose();
         this.oneAtATime.Dispose();
         this.handshakes.Dispose();
@@ -82,33 +86,15 @@ public sealed class SyncHub : IAsyncDisposable
     // The host is unknown when the connection comes through a tunnel.
     internal async Task<SyncResult> SyncWithAsync(string device, Stream stream, string? host, CancellationToken cancellation)
     {
-        var link = this.vault.Device.FindLink(device) ?? throw new InvalidOperationException("This device is not linked.");
-        using var shared = SecretBytes.CopyOf(link.BeaconKey.Span);
-        var connection = await Handshake.StartAsync(stream, shared, this.vault.Device.Identity.Key, cancellation).ConfigureAwait(false);
-        return await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token, cancellation);
+        return await this.HoldAsync(this.CallAsync(device, stream, host, stop.Token)).ConfigureAwait(false);
     }
 
     internal async Task AnswerAsync(Stream stream, string? host, CancellationToken cancellation)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token, cancellation);
-        timeout.CancelAfter(ConnectionTimeout);
-        var shared = this.vault.Links.Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
-        try
-        {
-            var connection = await this.ShakeHandsAsync(stream, shared).ConfigureAwait(false);
-            await this.ConverseAsync(connection, host, timeout.Token).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (IsNetworkTrouble(exception))
-        {
-            // The other device left or was a stranger; the next beacon brings another chance.
-        }
-        finally
-        {
-            foreach (var secret in shared)
-            {
-                secret.Dispose();
-            }
-        }
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token, cancellation);
+        stop.CancelAfter(ConnectionTimeout);
+        await this.HoldAsync(this.ListenAsync(stream, host, stop.Token)).ConfigureAwait(false);
     }
 
     private static TcpListener Listen()
@@ -160,6 +146,50 @@ public sealed class SyncHub : IAsyncDisposable
         using (client)
         {
             await this.AnswerAsync(client.GetStream(), ((IPEndPoint)client.Client.RemoteEndPoint!).Address.ToString(), this.stopping.Token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<T> HoldAsync<T>(Task<T> conversation)
+    {
+        this.conversations.TryAdd(conversation, string.Empty);
+        try
+        {
+            return await conversation.ConfigureAwait(false);
+        }
+        finally
+        {
+            this.conversations.TryRemove(conversation, out _);
+        }
+    }
+
+    private async Task<SyncResult> CallAsync(string device, Stream stream, string? host, CancellationToken cancellation)
+    {
+        var link = this.vault.Device.FindLink(device) ?? throw new InvalidOperationException("This device is not linked.");
+        using var shared = SecretBytes.CopyOf(link.BeaconKey.Span);
+        var connection = await Handshake.StartAsync(stream, shared, this.vault.Device.Identity.Key, cancellation).ConfigureAwait(false);
+        return await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
+    }
+
+    private async Task<bool> ListenAsync(Stream stream, string? host, CancellationToken cancellation)
+    {
+        var shared = this.vault.Links.Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
+        try
+        {
+            var connection = await this.ShakeHandsAsync(stream, shared).ConfigureAwait(false);
+            await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (IsNetworkTrouble(exception))
+        {
+            // The other device left or was a stranger; the next beacon brings another chance.
+            return false;
+        }
+        finally
+        {
+            foreach (var secret in shared)
+            {
+                secret.Dispose();
+            }
         }
     }
 
