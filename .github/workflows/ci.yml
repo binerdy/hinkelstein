@@ -48,15 +48,15 @@ jobs:
   iphone:
     runs-on: macos-26
     timeout-minutes: 40
-    env:
-      # .NET for iOS accepts only the Xcode it was made for.
-      DEVELOPER_DIR: /Applications/Xcode_26.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      # .NET for iOS accepts only the Xcode it was made for.
+      - run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
 
       - run: dotnet workload install ios
 
