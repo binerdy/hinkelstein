@@ -98,16 +98,16 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Door = new VaultDoor(vault, this.SecurityKey);
         this.OnPropertyChanged(nameof(this.Door));
         this.backupTimer.Start();
-        try
+        this.StartSync(vault);
+    }
+
+    public async Task RenewSyncAsync()
+    {
+        if (this.Door is not null && this.Sync is { } old)
         {
-            this.Sync = new SyncHub(vault, AppVersion.Installed);
-            this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
-            this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
-            this.Sync.Start();
-        }
-        catch (System.Net.Sockets.SocketException)
-        {
-            this.Activity.Warn(Texts.Get("problem.sync"));
+            this.Sync = null;
+            await old.DisposeAsync();
+            this.StartSync(this.Door.Vault);
         }
     }
 
@@ -249,6 +249,21 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
         var question = new Question { Title = Texts.Get("recovery.confirm"), InputLabel = Texts.Get("recovery.code") };
         return await this.AskAsync(question) ? new RecoveryCodeOpener(question.Input) : null;
+    }
+
+    private void StartSync(Vault vault)
+    {
+        try
+        {
+            this.Sync = new SyncHub(vault, AppVersion.Installed);
+            this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
+            this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
+            this.Sync.Start();
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            this.Activity.Warn(Texts.Get("problem.sync"));
+        }
     }
 
     private void Receive(bool hasNews)
