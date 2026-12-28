@@ -36,3 +36,5 @@ For each release:
 ```
 
 You need [`gh`](https://cli.github.com), the Android build tools and your YubiKey.
+
+Is the Android key in Hinkelstein? Then add the title of its entry, for example `-AndroidKey "Hinkelstein Android key"`, and [no password or file is needed](Signing-for-programs). The release itself is always signed directly by the YubiKey, never through Hinkelstein: a hacked app must not be able to sign its own update.

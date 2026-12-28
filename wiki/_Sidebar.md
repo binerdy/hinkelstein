@@ -6,6 +6,7 @@
 - [Devices and sharing](Devices-and-sharing)
 - [Filling in logins](Filling-in-logins)
 - [Terminal and SSH](Terminal-and-SSH)
+- [Signing for programs](Signing-for-programs)
 - [Backup and import](Backup-and-import)
 - [Updates](Updates)
 

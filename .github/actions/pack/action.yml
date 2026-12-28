@@ -37,6 +37,9 @@ runs:
     - name: Publish
       shell: bash
       run: |
+        # The native compiler looks for vswhere on the path.
+        export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
+        dotnet publish src/Hinkelstein.Pkcs11/Hinkelstein.Pkcs11.csproj -c Release -r ${{ inputs.runtime }} -p:Version=${{ inputs.package }} -p:InformationalVersion=${{ inputs.tag }} -o publish
         for project in Desktop Cli; do
           dotnet publish "src/Hinkelstein.$project/Hinkelstein.$project.csproj" -c Release -r ${{ inputs.runtime }} --self-contained -p:Version=${{ inputs.package }} -p:InformationalVersion=${{ inputs.tag }} -o publish
         done

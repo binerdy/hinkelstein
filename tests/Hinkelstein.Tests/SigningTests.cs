@@ -184,23 +184,12 @@ public sealed class SigningTests : IDisposable
     }
 
     [Fact]
-    public async Task Java_and_Android_sign_through_the_native_library()
+    public async Task Java_signs_through_the_native_library()
     {
-        var library = Environment.GetEnvironmentVariable("HINKELSTEIN_PKCS11");
-        Assert.SkipUnless(File.Exists(library), "Set HINKELSTEIN_PKCS11 to the published library.");
         this.AddKey(KeyPairKind.Rsa4096, "release");
         this.AddKey(KeyPairKind.P256, "curve");
         await using var agent = this.StartAgent(out var approval);
-        var folder = Directory.CreateDirectory(Path.Combine(this.obelix.Place.Folder, "java")).FullName;
-        var archive = Path.Combine(folder, "menhir.jar");
-        await using (var zip = await ZipFile.OpenAsync(archive, ZipArchiveMode.Create))
-        {
-            await using var entry = await zip.CreateEntry("menhir.txt").OpenAsync();
-            await entry.WriteAsync(Message);
-        }
-
-        var settings = Path.Combine(folder, "hinkelstein.cfg");
-        await File.WriteAllTextAsync(settings, $"name = Hinkelstein\nlibrary = {library.Replace('\\', '/')}\n");
+        var (archive, settings) = await this.PrepareJavaAsync();
 
         var listed = await RunAsync("keytool", $"-list -keystore NONE -storetype PKCS11 -protected -providerClass sun.security.pkcs11.SunPKCS11 -providerArg {settings}");
         var signed = await RunAsync("jarsigner", $"-keystore NONE -storetype PKCS11 -protected -providerClass sun.security.pkcs11.SunPKCS11 -providerArg {settings} {archive} release");
@@ -213,6 +202,27 @@ public sealed class SigningTests : IDisposable
         Assert.Contains("jar signed", signedAgain, StringComparison.Ordinal);
         Assert.Contains("jar verified", verified, StringComparison.Ordinal);
         Assert.Equal(["release", "curve"], approval.Asked);
+    }
+
+    [Fact]
+    public async Task Android_apps_are_signed_through_the_native_library()
+    {
+        var tools = Path.Combine(Environment.GetEnvironmentVariable("ANDROID_HOME") ?? string.Empty, "build-tools");
+        var app = Path.Combine(Repository.Folder, ".artifacts", "bin", "Hinkelstein.Android", "release", "io.github.binerdy.hinkelstein.apk");
+        Assert.SkipUnless(OperatingSystem.IsWindows() && Directory.Exists(tools) && File.Exists(app), "The Android build tools for Windows or the built app are missing.");
+        this.AddKey(KeyPairKind.Rsa4096, "release");
+        await using var agent = this.StartAgent(out var approval);
+        var (_, settings) = await this.PrepareJavaAsync();
+        var target = Path.ChangeExtension(settings, ".apk");
+        var providers = Path.ChangeExtension(settings, ".properties");
+        await File.WriteAllTextAsync(providers, $"security.provider.13=SunPKCS11 {settings.Replace('\\', '/')}\n");
+        var signer = $"-Djava.security.properties=\"{providers}\" -jar \"{Directory.GetFiles(tools, "apksigner.jar", SearchOption.AllDirectories)[^1]}\"";
+
+        var signed = await RunAsync("java", $"{signer} sign --ks NONE --ks-type PKCS11 --ks-pass pass:none --ks-key-alias release --out {target} {app}");
+        var verified = await RunAsync("java", $"{signer} verify --verbose {target}");
+
+        Assert.True(verified.Contains("Verified using v3 scheme (APK Signature Scheme v3): true", StringComparison.Ordinal), signed + verified);
+        Assert.Equal(["release"], approval.Asked);
     }
 
     private static async Task<string> RunAsync(string program, string arguments)
@@ -245,6 +255,23 @@ public sealed class SigningTests : IDisposable
             UseOnly = true,
         });
         return pair;
+    }
+
+    private async Task<(string Archive, string Settings)> PrepareJavaAsync()
+    {
+        var library = Environment.GetEnvironmentVariable("HINKELSTEIN_PKCS11");
+        Assert.SkipUnless(File.Exists(library), "Set HINKELSTEIN_PKCS11 to the published library.");
+        var folder = Directory.CreateDirectory(Path.Combine(this.obelix.Place.Folder, "java")).FullName;
+        var archive = Path.Combine(folder, "menhir.jar");
+        await using (var zip = await ZipFile.OpenAsync(archive, ZipArchiveMode.Create))
+        {
+            await using var entry = await zip.CreateEntry("menhir.txt").OpenAsync();
+            await entry.WriteAsync(Message);
+        }
+
+        var settings = Path.Combine(folder, "hinkelstein.cfg");
+        await File.WriteAllTextAsync(settings, $"name = Hinkelstein\nlibrary = {library.Replace('\\', '/')}\n");
+        return (archive, settings);
     }
 
     private SigningAgent StartAgent(out Approval approval)

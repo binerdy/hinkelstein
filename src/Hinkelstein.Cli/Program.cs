@@ -20,6 +20,7 @@ internal static class Program
                 ["run", .. var rest] => await RunCommand.RunAsync(new Arguments(rest)),
                 ["browser", "install"] => BrowserRegistration.Install(),
                 ["browser", "remove"] => BrowserRegistration.Remove(),
+                ["pkcs11"] => PrintLibraryPath(),
                 _ when NativeHost.IsCalledByBrowser(args) => await NativeHost.RunAsync(),
                 ["help" or "--help" or "-h"] or [] => Help(),
                 _ => throw new UsageException($"hink does not know '{args[0]}'."),
@@ -54,6 +55,12 @@ internal static class Program
         _ => "Hinkelstein did not understand this. Do app and hink have the same version?",
     };
 
+    private static int PrintLibraryPath()
+    {
+        Console.WriteLine(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "hinkelstein-pkcs11.dll" : "hinkelstein-pkcs11.so"));
+        return 0;
+    }
+
     private static int Help()
     {
         Console.WriteLine("""
@@ -67,6 +74,7 @@ internal static class Program
               hink run --env API_KEY=dev/api -- app    hand over an environment variable (less safe)
               hink browser install                     connect the browser extension
               hink browser remove                      disconnect it
+              hink pkcs11                              print the path of the library that lets other programs sign
 
             jwt options: --iss --sub --aud --kid --alg --lifetime <seconds> --claims '{"scope":"read"}'
             Fields: username password website notes certificate public-key private-key

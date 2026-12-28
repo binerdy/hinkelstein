@@ -72,6 +72,8 @@ public sealed class AppTests : IDisposable
         Picture("5-entry");
         workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { IsAdvancedOpen = true });
         Picture("6-editor");
+        workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { Kind = KindOption.All.First(option => option.Kind == EntryKind.KeyPair) });
+        Picture("6-editor-key-pair");
         workspace.Navigator.Go(new DatabaseSettingsPage(workspace, personal.Id));
         Picture("7-database-settings");
         workspace.Navigator.Start(new DevicesPage(workspace));
@@ -117,6 +119,72 @@ public sealed class AppTests : IDisposable
         Assert.False(workspace.IsOpen);
         await Assert.IsType<LockedPage>(workspace.Navigator.Current).UnlockCommand.ExecuteAsync(null);
         Assert.True(workspace.IsOpen);
+    });
+
+    [Fact]
+    public Task A_program_signs_only_after_two_questions_and_a_touch() => Run(async () =>
+    {
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        var personal = workspace.Open.Databases.All[0].Id;
+        workspace.Navigator.Go(new EntryEditorPage(workspace, personal, null, string.Empty) { Kind = KindOption.All.First(option => option.Kind == EntryKind.KeyPair), Name = "release", IsUseOnly = true });
+        var editor = (EntryEditorPage)workspace.Navigator.Current!;
+        await editor.CreateKeyPairCommand.ExecuteAsync(KeyPairKind.P256);
+        await editor.CreateCertificateCommand.ExecuteAsync(null);
+        editor.SaveCommand.Execute(null);
+        await using var desk = new RequestDesk(workspace);
+        var touches = yubiKey.Touches;
+        var isBusy = true;
+        var isAllowed = false;
+
+        var refused = desk.OpenAsync("java -jar signer.jar", _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+        (await QuestionAsync(workspace)).No();
+        Assert.False(await refused);
+        Assert.Equal(touches, yubiKey.Touches);
+        var opened = desk.OpenAsync(
+            "java -jar signer.jar",
+            async vault =>
+            {
+                await Task.Delay(50);
+                isBusy = workspace.Activity.IsBusy;
+                isAllowed = await desk.AllowAsync(vault.Databases.All[0].Entries[0].Title, TestContext.Current.CancellationToken);
+            },
+            TestContext.Current.CancellationToken);
+        var first = await QuestionAsync(workspace);
+        Assert.Contains("java -jar signer.jar", first.Message, StringComparison.Ordinal);
+        first.Yes();
+        while (workspace.Dialogs.Current is null || workspace.Dialogs.Current == first)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.Contains("release", workspace.Dialogs.Current.Message, StringComparison.Ordinal);
+        workspace.Dialogs.Current.Yes();
+
+        Assert.True(await opened);
+        Assert.True(isAllowed);
+        Assert.False(isBusy);
+        Assert.Equal(1, yubiKey.Touches - touches);
+    });
+
+    [Fact]
+    public Task A_key_that_is_never_shown_survives_editing_and_gets_a_certificate() => Run(async () =>
+    {
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
+        var database = workspace.Open.Databases.All[0];
+        var pair = KeyPair.Create(KeyPairKind.P256);
+        workspace.Change(_ => database.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "release", PrivateKey = pair.PrivateKey, UseOnly = true }));
+        workspace.Navigator.Go(new EntryEditorPage(workspace, database.Id, database.Entries[0].Id, string.Empty));
+        var editor = (EntryEditorPage)workspace.Navigator.Current!;
+
+        Assert.Empty(editor.PrivateKey);
+        await editor.CreateCertificateCommand.ExecuteAsync(null);
+        editor.SaveCommand.Execute(null);
+
+        var entry = workspace.Open.Databases.All[0].Entries[0];
+        Assert.Equal(pair.PrivateKey, entry.PrivateKey);
+        Assert.True(entry.UseOnly);
+        Assert.StartsWith("-----BEGIN CERTIFICATE-----", entry.Certificate, StringComparison.Ordinal);
     });
 
     [Fact]

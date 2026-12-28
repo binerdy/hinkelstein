@@ -23,16 +23,16 @@ The code works once and for three minutes.
 
 **Devices** shows who is online, who was last seen when, and which version each device runs. For each of your devices you can choose which databases it gets.
 
-## Share with friends and family
+## Share with friends, family and teams
 
-1. Link the device of your friend, exactly as above. Both of you already have a vault.
+1. Link the other person's device, exactly as above. Both of you already have a vault.
 2. Open the database → **Manage database → Share**, and confirm with your YubiKey.
 
 They can now **read and change everything in this database**, and nothing else. Only you can invite others.
 
 ## Stop sharing
 
-**Manage database → Stop sharing.** Your friend gets nothing new. What they have already seen, they may have kept, so Hinkelstein lists **the passwords you should change** until you have changed them.
+**Manage database → Stop sharing.** The other person gets nothing new. What they have already seen, they may have kept, so Hinkelstein lists **the passwords you should change** until you have changed them.
 
 ## Remove one of your devices
 

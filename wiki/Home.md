@@ -5,7 +5,7 @@
 - **No account, no cloud, no master password.** Your passwords live on your own devices, encrypted.
 - **YubiKey every time.** PIN and touch, for every single login that leaves the vault.
 - **Your devices talk directly to each other** when they are in the same network.
-- **Share a database** with friends and family, and take it back.
+- **Share a database** with friends, family or your team, and take it back.
 - **Ready for quantum computers.** See [how the encryption works](Cryptography).
 
 ## In one minute
@@ -26,9 +26,10 @@ The long version: [Getting started](Getting-started).
 | set everything up | [Getting started](Getting-started) |
 | add, renew or replace a YubiKey | [YubiKeys](YubiKeys) |
 | use it on my phone and my computer | [Devices and sharing](Devices-and-sharing) |
-| share passwords with someone | [Devices and sharing](Devices-and-sharing#share-with-friends-and-family) |
+| share passwords with someone | [Devices and sharing](Devices-and-sharing#share-with-friends-family-and-teams) |
 | fill in a login | [Filling in logins](Filling-in-logins) |
 | use secrets in a terminal, SSH or Git | [Terminal and SSH](Terminal-and-SSH) |
+| sign apps and files with a key that stays in the vault | [Signing for programs](Signing-for-programs) |
 | move over from another password manager | [Backup and import](Backup-and-import) |
 | **I lost something!** | [When things go wrong](When-things-go-wrong) |
 | know why I can trust it | [Cryptography](Cryptography) and [Limits](Limits) |

@@ -55,7 +55,7 @@ Without PIN and touch, the YubiKey gives no answer. Hinkelstein always asks for 
 ## What does each change look like?
 
 - It is encrypted with a **fresh key** made for this one change. So a repeated random number, the classic mistake with AES-GCM, does no harm.
-- It is **signed by the device** that made it. A friend cannot write in your name.
+- It is **signed by the device** that made it. Nobody you share with can write in your name.
 - It **contains the fingerprint of the change before**. Nobody can remove or reorder something in the middle without being noticed. If something got lost on the way, your devices ask for it again.
 
 The list of your YubiKeys is **signed by you** as well. So nobody who gets at your files can slip in a key of their own.
@@ -74,7 +74,7 @@ What travels over this connection is encrypted already. So your devices can sync
 
 ## What happens when someone leaves?
 
-If you remove a device, a YubiKey or a friend, Hinkelstein makes **new keys**, and everything from then on uses them. Whatever the removed one still writes is ignored. Nobody can take back what someone has already read. That is why you get the list of passwords to change.
+If you remove a device, a YubiKey or a person, Hinkelstein makes **new keys**, and everything from then on uses them. Whatever the removed one still writes is ignored. Nobody can take back what someone has already read. That is why you get the list of passwords to change.
 
 ## Who may update the app?
 

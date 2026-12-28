@@ -65,6 +65,8 @@ git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe
 
 **One touch, one signature.** After the touch Hinkelstein shows what it is about: *Sign in as “root” with the key “server”?* If that is not what you just started, refuse. It signs only what SSH and Git need, nothing else.
 
+Other programs, such as Android's `apksigner`, [can have things signed too](Signing-for-programs).
+
 ## Good to know
 
 - The question shows two things: what the program **really** gets, and below it what the program **says** it is for. Trust the first.
