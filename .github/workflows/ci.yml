@@ -46,8 +46,11 @@ jobs:
       - run: dotnet build src/Hinkelstein.Android/Hinkelstein.Android.csproj -c Release
 
   iphone:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 40
+    env:
+      # .NET for iOS accepts only the Xcode it was made for.
+      DEVELOPER_DIR: /Applications/Xcode_26.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
