@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -39,7 +40,11 @@ public sealed class AppTests : IDisposable
         workspace.Start();
         var window = new Window { Width = width, Height = height, Content = new MainView { DataContext = new MainFrame(workspace) } };
         window.Show();
-        void Picture(string name) => Save(window, $"{language}-{name}");
+        void Picture(string name)
+        {
+            Save(window, $"{language}-{name}");
+            TouchEverything(window);
+        }
 
         var welcome = Assert.IsType<WelcomePage>(workspace.Navigator.Current);
         welcome.UserName = "Obelix";
@@ -207,6 +212,20 @@ public sealed class AppTests : IDisposable
         recovery.LastCharacters = recovery.Code[^4..];
         recovery.FinishCommand.Execute(null);
         return workspace;
+    }
+
+    // Colours for hovering and focus are looked up only then, and a missing one ends the app.
+    private static void TouchEverything(Window window)
+    {
+        foreach (var control in window.GetVisualDescendants().OfType<InputElement>().Where(control => control.IsEffectivelyVisible && control.IsEffectivelyEnabled).ToList())
+        {
+            if (control.TranslatePoint(control.Bounds.WithX(0).WithY(0).Center, window) is { } center && new Rect(window.ClientSize).Contains(center))
+            {
+                window.MouseMove(center);
+                control.Focus();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
     }
 
     // Whatever is wider than the window gets cut off without a word.

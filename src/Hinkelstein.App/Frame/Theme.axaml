@@ -7,6 +7,8 @@
           <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
           <SolidColorBrush x:Key="SurfaceHover" Color="#EDF8F6" />
           <SolidColorBrush x:Key="Field" Color="#F0FAF8" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#F0FAF8" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#F0FAF8" />
           <SolidColorBrush x:Key="Control" Color="#DCF2EE" />
           <SolidColorBrush x:Key="ControlHover" Color="#C8E8E2" />
           <SolidColorBrush x:Key="Line" Color="#CFE4E0" />
@@ -25,6 +27,8 @@
           <SolidColorBrush x:Key="Surface" Color="#1A1D1A" />
           <SolidColorBrush x:Key="SurfaceHover" Color="#242824" />
           <SolidColorBrush x:Key="Field" Color="#1A1D1A" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1A1D1A" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1A1D1A" />
           <SolidColorBrush x:Key="Control" Color="#242824" />
           <SolidColorBrush x:Key="ControlHover" Color="#2B302B" />
           <SolidColorBrush x:Key="Line" Color="#2B302B" />
@@ -44,8 +48,6 @@
       <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
       <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
       <x:Double x:Key="TextControlThemeMinHeight">44</x:Double>
-      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Field" />
-      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Field" />
       <Thickness x:Key="TextControlThemePadding">12,11,12,9</Thickness>
     </ResourceDictionary>
   </Styles.Resources>
