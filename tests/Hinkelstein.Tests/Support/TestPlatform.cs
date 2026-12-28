@@ -22,7 +22,9 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public bool HasShell => false;
 
-    public bool CanScanCodes => false;
+    public string? CodeInSight { get; set; }
+
+    public bool CanScanCodes => this.CodeInSight is not null;
 
     public IUpdater Updater => this;
 
@@ -30,7 +32,7 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => yubiKey;
 
-    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult<string?>(null);
+    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult(this.CodeInSight);
 
     public void ChooseForFilling()
     {

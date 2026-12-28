@@ -54,17 +54,18 @@ public sealed class SyncHub : IAsyncDisposable
     public bool IsOnline(string device) =>
         this.peers.TryGetValue(device, out var peer) && this.time.GetUtcNow() - peer.HeardAt < OnlineTimeout;
 
+    // Both have the same, as far as this device knows.
+    public bool IsUpToDate(string device) =>
+        this.peers.TryGetValue(device, out var peer) && peer.SyncedChanges == Interlocked.Read(ref this.changes);
+
     // Linked devices that are online get the change within one beacon interval.
     public void NoteChange() => Interlocked.Increment(ref this.changes);
 
     public async Task<SyncResult> SyncWithAsync(string device, string host, int port, CancellationToken cancellation)
     {
-        var link = this.vault.Device.FindLink(device) ?? throw new InvalidOperationException("This device is not linked.");
         using var client = new TcpClient();
         await client.ConnectAsync(host, port, cancellation).ConfigureAwait(false);
-        using var shared = SecretBytes.CopyOf(link.BeaconKey.Span);
-        var connection = await Handshake.StartAsync(client.GetStream(), shared, this.vault.Device.Identity.Key, cancellation).ConfigureAwait(false);
-        return await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
+        return await this.SyncWithAsync(device, client.GetStream(), host, cancellation).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
@@ -76,6 +77,38 @@ public sealed class SyncHub : IAsyncDisposable
         this.stopping.Dispose();
         this.oneAtATime.Dispose();
         this.handshakes.Dispose();
+    }
+
+    // The host is unknown when the connection comes through a tunnel.
+    internal async Task<SyncResult> SyncWithAsync(string device, Stream stream, string? host, CancellationToken cancellation)
+    {
+        var link = this.vault.Device.FindLink(device) ?? throw new InvalidOperationException("This device is not linked.");
+        using var shared = SecretBytes.CopyOf(link.BeaconKey.Span);
+        var connection = await Handshake.StartAsync(stream, shared, this.vault.Device.Identity.Key, cancellation).ConfigureAwait(false);
+        return await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
+    }
+
+    internal async Task AnswerAsync(Stream stream, string? host, CancellationToken cancellation)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token, cancellation);
+        timeout.CancelAfter(ConnectionTimeout);
+        var shared = this.vault.Links.Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
+        try
+        {
+            var connection = await this.ShakeHandsAsync(stream, shared).ConfigureAwait(false);
+            await this.ConverseAsync(connection, host, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (IsNetworkTrouble(exception))
+        {
+            // The other device left or was a stranger; the next beacon brings another chance.
+        }
+        finally
+        {
+            foreach (var secret in shared)
+            {
+                secret.Dispose();
+            }
+        }
     }
 
     private static TcpListener Listen()
@@ -124,32 +157,13 @@ public sealed class SyncHub : IAsyncDisposable
 
     private async Task AnswerAsync(TcpClient client)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token);
-        timeout.CancelAfter(ConnectionTimeout);
-        var shared = this.vault.Links.Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
-        try
+        using (client)
         {
-            using (client)
-            {
-                var connection = await this.ShakeHandsAsync(client, shared).ConfigureAwait(false);
-                var host = ((IPEndPoint)client.Client.RemoteEndPoint!).Address.ToString();
-                await this.ConverseAsync(connection, host, timeout.Token).ConfigureAwait(false);
-            }
-        }
-        catch (Exception exception) when (IsNetworkTrouble(exception))
-        {
-            // The other device left or was a stranger; the next beacon brings another chance.
-        }
-        finally
-        {
-            foreach (var secret in shared)
-            {
-                secret.Dispose();
-            }
+            await this.AnswerAsync(client.GetStream(), ((IPEndPoint)client.Client.RemoteEndPoint!).Address.ToString(), this.stopping.Token).ConfigureAwait(false);
         }
     }
 
-    private async Task<HandshakeResult> ShakeHandsAsync(TcpClient client, List<SecretBytes> shared)
+    private async Task<HandshakeResult> ShakeHandsAsync(Stream stream, List<SecretBytes> shared)
     {
         if (!await this.handshakes.WaitAsync(0, this.stopping.Token).ConfigureAwait(false))
         {
@@ -160,7 +174,7 @@ public sealed class SyncHub : IAsyncDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(this.stopping.Token);
             timeout.CancelAfter(HandshakeTimeout);
-            return await Handshake.AnswerAsync(client.GetStream(), shared, this.vault.Device.Identity.Key, timeout.Token).ConfigureAwait(false);
+            return await Handshake.AnswerAsync(stream, shared, this.vault.Device.Identity.Key, timeout.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -168,7 +182,7 @@ public sealed class SyncHub : IAsyncDisposable
         }
     }
 
-    private async Task<SyncResult> ConverseAsync(HandshakeResult connection, string host, CancellationToken cancellation)
+    private async Task<SyncResult> ConverseAsync(HandshakeResult connection, string? host, CancellationToken cancellation)
     {
         await using var channel = connection.Channel;
         var device = Fingerprint.Of(connection.PeerKey.Span);
@@ -177,7 +191,7 @@ public sealed class SyncHub : IAsyncDisposable
         var result = await new SyncConversation(this.vault, link, channel, this.appVersion).RunAsync(cancellation).ConfigureAwait(false);
 
         var now = this.time.GetUtcNow();
-        this.vault.Device.UpdateLink(device, current => current with { Address = host, AppVersion = result.AppVersion, LastSeen = now });
+        this.vault.Device.UpdateLink(device, current => current with { Address = host ?? current.Address, AppVersion = result.AppVersion, LastSeen = now });
         this.peers.AddOrUpdate(
             device,
             _ => new PeerPresence(now, now, changesBefore),

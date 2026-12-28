@@ -22,12 +22,9 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
     public partial IReadOnlyList<Attachment> Attachments { get; private set; } = [];
 
     [ObservableProperty]
-    public partial IReadOnlyList<ConflictRow> Conflicts { get; private set; } = [];
-
-    [ObservableProperty]
     public partial IReadOnlyList<HistoryLine> History { get; private set; } = [];
 
-    public bool HasConflicts => this.Conflicts.Count > 0;
+    public ConflictList Conflicts { get; } = new(workspace);
 
     public bool IsUseOnly => this.Entry?.UseOnly == true;
 
@@ -46,11 +43,10 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
 
         this.Fields = [.. this.DescribeFields(entry)];
         this.Attachments = database.AttachmentsOf(id);
-        this.Conflicts = [.. entry.Conflicts.SelectMany(conflict => conflict.Versions.Select(version => new ConflictRow(conflict.Field, version, database.NameOf(version.Author), entry.UseOnly)))];
+        this.Conflicts.Show(database, entry);
         this.ShowHistory();
         this.OnPropertyChanged(nameof(this.Title));
         this.OnPropertyChanged(nameof(this.Group));
-        this.OnPropertyChanged(nameof(this.HasConflicts));
         this.OnPropertyChanged(nameof(this.IsUseOnly));
         this.OnPropertyChanged(nameof(this.HasSshKey));
     }
@@ -65,10 +61,6 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
         workspace.Change(vault => vault.Databases.Find(databaseId)!.MoveToRecycleBin(id));
         workspace.Activity.Tell(Texts.Get("entry.inBin"));
     }
-
-    [RelayCommand]
-    private void Keep(ConflictRow row) =>
-        workspace.Change(vault => vault.Databases.Find(databaseId)!.ResolveConflict(id, row.Field, row.Version.Value));
 
     [RelayCommand]
     private Task CopySshKeyAsync() => workspace.Activity.RunAsync("busy.open", async _ =>

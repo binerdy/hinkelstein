@@ -4,7 +4,7 @@
 
 - **No account, no cloud, no master password.** Your passwords live on your own devices, encrypted.
 - **YubiKey every time.** PIN and touch, for every single login that leaves the vault.
-- **Your devices talk directly to each other** when they are in the same network.
+- **Your devices talk directly to each other** when they are in the same network, or over the internet when you want.
 - **Share a database** with friends, family or your team, and take it back.
 - **Ready for quantum computers.** See [how the encryption works](Cryptography).
 

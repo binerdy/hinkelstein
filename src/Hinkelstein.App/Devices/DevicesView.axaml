@@ -7,8 +7,10 @@
   x:DataType="devices:DevicesPage">
   <ScrollViewer>
     <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Button Classes="primary" Command="{Binding SyncNowCommand}" Content="{f:Text sync.title}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="heading" Text="{f:Text devices.link}" />
       <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-        <Button Classes="primary" Command="{Binding ShowCodeCommand}" Content="{f:Text link.show}" HorizontalAlignment="Stretch" />
+        <Button Command="{Binding ShowCodeCommand}" Content="{f:Text link.show}" HorizontalAlignment="Stretch" />
         <Button Grid.Column="1" Command="{Binding EnterCodeCommand}" Content="{f:Text link.enter}" HorizontalAlignment="Stretch" />
       </Grid>
       <TextBlock Classes="heading" Text="{f:Text devices.mine}" />

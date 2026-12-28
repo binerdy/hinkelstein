@@ -229,6 +229,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         this.isClosed = true;
+        this.Navigator.Current?.Leave();
         this.idleLock.Dispose();
         this.backupTimer.Stop();
         this.Door?.Dispose();
@@ -268,9 +269,10 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
             this.Open.Refresh();
             this.VaultChanged?.Invoke(this, EventArgs.Empty);
+            this.Navigator.Current?.Refresh();
         }
 
-        this.Navigator.Current?.Refresh();
+        this.Navigator.Current?.NotePresence();
     }
 
     private void NoteLeaving()

@@ -1,0 +1,37 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:devices="using:Hinkelstein.App.Devices"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Devices.SyncView"
+  x:DataType="devices:SyncPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <Ellipse Width="9" Height="9" Fill="{DynamicResource Accent}" IsVisible="{Binding IsConnected}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Classes="name" Text="{Binding Status}" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <entries:ConflictListView DataContext="{Binding Conflicts}" />
+      <Border Classes="card" IsVisible="{Binding HasCode}">
+        <StackPanel Spacing="12">
+          <f:QrCode Text="{Binding Code}" Width="280" Height="280" HorizontalAlignment="Center" />
+          <TextBlock Classes="soft" Text="{f:Text sync.sameNetwork}" IsVisible="{Binding CanOpenTunnel}" TextWrapping="Wrap" />
+          <Button Command="{Binding InviteCommand}" Content="{f:Text sync.useInternet}" IsVisible="{Binding CanOpenTunnel}" HorizontalAlignment="Stretch" />
+          <Button Command="{Binding CopyCodeCommand}" Content="{f:Text link.copy}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </Border>
+      <Button Classes="primary" Command="{Binding ScanCommand}" Content="{f:Text sync.scan}" HorizontalAlignment="Stretch">
+        <Button.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="CanScan" /><Binding Path="CanChooseCode" /></MultiBinding>
+        </Button.IsVisible>
+      </Button>
+      <Button Command="{Binding EnterCodeCommand}" Content="{f:Text link.enter}" IsVisible="{Binding CanChooseCode}" HorizontalAlignment="Stretch" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

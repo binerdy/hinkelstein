@@ -16,7 +16,11 @@ using Hinkelstein.App.SecurityKeys;
 using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
 using Hinkelstein.App.Welcome;
+using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Syncing;
+using Hinkelstein.Core.Syncing.Internet;
+using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
 
 namespace Hinkelstein.Tests;
@@ -119,6 +123,52 @@ public sealed class AppTests : IDisposable
         Assert.False(workspace.IsOpen);
         await Assert.IsType<LockedPage>(workspace.Navigator.Current).UnlockCommand.ExecuteAsync(null);
         Assert.True(workspace.IsOpen);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task Two_devices_connect_by_code_and_settle_a_conflict(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        await using var laptop = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey));
+        laptop.Change(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", Password = "granite" }));
+        var phonePlatform = new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey);
+        await AddPhoneAsync(laptop, phonePlatform, yubiKey, database => database.Edit(database.Entries[0].Id, database.Entries[0] with { Password = "basalt" }));
+        laptop.Change(vault => vault.Databases.All[0].Edit(vault.Databases.All[0].Entries[0].Id, vault.Databases.All[0].Entries[0] with { Password = "marble" }));
+        await using var phone = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        phone.Start();
+        await Assert.IsType<LockedPage>(phone.Navigator.Current).UnlockCommand.ExecuteAsync(null);
+
+        var devices = new DevicesPage(laptop);
+        laptop.Navigator.Start(devices);
+        var opening = devices.SyncNowCommand.ExecuteAsync(null);
+        if (TunnelRelease.ForThisComputer is not null)
+        {
+            (await QuestionAsync(laptop)).No();
+        }
+
+        await opening;
+        var shown = Assert.IsType<SyncPage>(laptop.Navigator.Current);
+        phonePlatform.CodeInSight = shown.Code;
+        var phoneDevices = new DevicesPage(phone);
+        phone.Navigator.Start(phoneDevices);
+        await phoneDevices.SyncNowCommand.ExecuteAsync(null);
+        var scanning = Assert.IsType<SyncPage>(phone.Navigator.Current);
+        await UntilAsync(() => shown.Conflicts.IsAny && scanning.Conflicts.IsAny && shown.IsConnected && scanning.IsConnected);
+        Assert.Equal(Texts.Get("sync.decide"), shown.Detail);
+        Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Phone", StringComparison.Ordinal));
+        Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Laptop", StringComparison.Ordinal));
+        ShowOnBothScreens(language, laptop, phone);
+
+        var kept = scanning.Conflicts.Cards.Single().Rows.Single(row => row.Version.Value == "basalt");
+        scanning.Conflicts.KeepCommand.Execute(kept);
+        await UntilAsync(() => shown.Detail == Texts.Get("sync.same") && scanning.Detail == Texts.Get("sync.same"));
+
+        Assert.False(shown.Conflicts.IsAny);
+        Assert.Equal("basalt", laptop.Open.Databases.All[0].Entries.Single().Password);
+        Assert.Equal("basalt", phone.Open.Databases.All[0].Entries.Single().Password);
     });
 
     [Fact]
@@ -337,6 +387,44 @@ public sealed class AppTests : IDisposable
             var corner = button.TranslatePoint(default, window)!.Value;
             Assert.InRange(corner.X, 0, screen.Width - button.Bounds.Width);
         });
+    }
+
+    // The phone changes something before it ever meets the laptop again.
+    private static async Task AddPhoneAsync(Workspace laptop, TestPlatform phone, FakeYubiKey yubiKey, Action<Database> change)
+    {
+        using var offer = new LinkOffer(laptop.Open);
+        var place = new VaultPlace(Path.Combine(phone.DataFolder, "vault"), phone.Protection, TimeProvider.System);
+        var joining = LinkScan.JoinAsync(offer.Code, place, "Phone", new Network.Agreeing(), default);
+        await offer.AcceptAsync(new Network.Agreeing(), default);
+        using var vault = await joining;
+        await using (var hub = new SyncHub(vault, "1"))
+        {
+            await hub.SyncWithAsync(laptop.Door!.Vault.DeviceId, "127.0.0.1", laptop.Sync!.Port, default);
+        }
+
+        using var open = await vault.UnlockAsync(new YubiKeyOpener(yubiKey), default);
+        change(open.Databases.All[0]);
+    }
+
+    private static void ShowOnBothScreens(string language, Workspace laptop, Workspace phone)
+    {
+        foreach (var (name, workspace, width) in new[] { ("laptop", laptop, 1040), ("phone", phone, 390) })
+        {
+            var window = new Window { Width = width, Height = 820, Content = new MainView { DataContext = new MainFrame(workspace) } };
+            window.Show();
+            Save(window, $"{language}-13-sync-{name}");
+            AssertFits(window);
+            window.Close();
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> isSo)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!isSo())
+        {
+            await Task.Delay(20, timeout.Token);
+        }
     }
 
     private static async Task<Question> QuestionAsync(Workspace workspace)

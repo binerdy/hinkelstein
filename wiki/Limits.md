@@ -8,7 +8,8 @@ What Hinkelstein cannot do, so you can decide for yourself.
 - **No macOS release.** The app itself runs, but it cannot talk to a YubiKey there yet.
 - **On Linux** there is no typing into other programs.
 - **On a phone, syncing needs the app to be open.**
-- **Devices sync only in the same network.**
+- **Over the internet, devices sync only while "Sync now" is open on both**, and one of them must be a Windows or Linux computer.
+- **Linking a new device needs the same network.**
 - **Windows warns on the first start**, because the installer has no paid certificate.
 
 ## Not planned

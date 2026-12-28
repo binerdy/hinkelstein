@@ -14,6 +14,11 @@ public abstract class Page : ObservableObject
     {
     }
 
+    // Called every few seconds with news about which devices are online.
+    public virtual void NotePresence()
+    {
+    }
+
     public virtual void Leave()
     {
     }

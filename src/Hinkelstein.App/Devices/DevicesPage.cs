@@ -26,6 +26,22 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
         this.Friends = [.. devices.OfFriends.Select(device => this.Describe(device, isThisDevice: false))];
     }
 
+    public override void NotePresence() => this.Refresh();
+
+    [RelayCommand]
+    private async Task SyncNowAsync()
+    {
+        if (workspace.Sync is not { } hub)
+        {
+            workspace.Activity.Warn(Texts.Get("problem.sync"));
+            return;
+        }
+
+        var page = new SyncPage(workspace, hub);
+        workspace.Navigator.Go(page);
+        await page.StartAsync();
+    }
+
     [RelayCommand]
     private async Task ShowCodeAsync()
     {
