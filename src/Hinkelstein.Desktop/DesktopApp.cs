@@ -3,6 +3,8 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
+using Hinkelstein.Desktop.Linux.Typing;
+using Hinkelstein.Desktop.Typing;
 using Hinkelstein.Desktop.Windows;
 
 namespace Hinkelstein.Desktop;
@@ -33,7 +35,7 @@ internal sealed class DesktopApp : App.App
                 window.Hide();
             }
         };
-        var typing = OperatingSystem.IsWindows() ? new TypingDesk(workspace) : null;
+        var typing = TypingSystem() is { } system ? new TypingDesk(workspace, system) : null;
 
         desktop.Exit += (_, _) =>
         {
@@ -41,6 +43,9 @@ internal sealed class DesktopApp : App.App
             workspace.Lock();
         };
     }
+
+    private static ITypingSystem? TypingSystem() =>
+        OperatingSystem.IsWindows() ? new WindowsTyping() : X11Typing.TryOpen();
 
     private void AddTrayIcon(IClassicDesktopStyleApplicationLifetime desktop, Window window, Workspace workspace)
     {

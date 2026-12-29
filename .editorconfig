@@ -56,6 +56,7 @@ dotnet_diagnostic.CA1708.severity = none
 dotnet_diagnostic.CA1859.severity = none
 # Cannot see when an object hands its key over to another one that disposes it.
 dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.CA2216.severity = none
 dotnet_diagnostic.CA2007.severity = none
 
 dotnet_diagnostic.IDE0003.severity = none
@@ -115,7 +116,7 @@ dotnet_diagnostic.CA1422.severity = none
 # Programs and scripts read this output, so it stays English.
 dotnet_diagnostic.CA1303.severity = none
 
-[src/Hinkelstein.Desktop/Windows/**.cs]
+[src/Hinkelstein.Desktop/{Windows,Linux}/**.cs]
 # These types mirror the C headers of Windows.
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1720.severity = none

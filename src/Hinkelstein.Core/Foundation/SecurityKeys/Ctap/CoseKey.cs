@@ -14,13 +14,13 @@ internal static class CoseKey
     private const int EcdhWithHkdf256 = -25;
     private const int P256 = 1;
 
-    public static void Write(CborWriter writer, ECParameters key)
+    public static void Write(CborWriter writer, ECParameters key, int algorithm = EcdhWithHkdf256)
     {
         writer.WriteStartMap(5);
         writer.WriteInt32(KeyType);
         writer.WriteInt32(EllipticCurve);
         writer.WriteInt32(Algorithm);
-        writer.WriteInt32(EcdhWithHkdf256);
+        writer.WriteInt32(algorithm);
         writer.WriteInt32(Curve);
         writer.WriteInt32(P256);
         writer.WriteInt32(X);

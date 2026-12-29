@@ -18,9 +18,10 @@ using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
 using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Shell;
 using Hinkelstein.Core.Syncing;
-using Hinkelstein.Core.Syncing.Internet;
 using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
 
@@ -175,6 +176,44 @@ public sealed class AppTests : IDisposable
         Assert.Equal("basalt", phone.Open.Databases.All[0].Entries.Single().Password);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_new_device_is_linked_by_the_code_on_the_page(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        var laptopPlatform = new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey);
+        await using var laptop = await CreateVaultAsync(laptopPlatform);
+        var phonePlatform = new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey);
+        await using var phone = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        phone.Start();
+        var devices = new DevicesPage(laptop);
+        laptop.Navigator.Start(devices);
+
+        var showing = devices.ShowCodeCommand.ExecuteAsync(null);
+        var page = Assert.IsType<LinkPage>(laptop.Navigator.Current);
+        ShowOnBothScreens(language, "19-link", laptop, laptop);
+        laptopPlatform.LeaveApp();
+        Assert.True(laptop.IsOpen);
+        Assert.Equal(TimeSpan.FromMinutes(1), laptop.Patience);
+        laptop.NoteActivity();
+        phonePlatform.CodeInSight = page.Code;
+        var joining = Assert.IsType<WelcomePage>(phone.Navigator.Current).JoinCommand.ExecuteAsync(null);
+        (await QuestionAsync(laptop)).Yes();
+        (await QuestionAsync(phone)).Yes();
+        await showing;
+        await joining;
+
+        Assert.IsType<LockedPage>(phone.Navigator.Current);
+        Assert.True(page.State is LinkState.Linked or LinkState.Same);
+        Assert.False(page.HasCode);
+        Assert.Single(laptop.Open.Devices.Mine);
+        ShowOnBothScreens(language, "20-linked", laptop, laptop);
+        laptopPlatform.LeaveApp();
+        Assert.False(laptop.IsOpen);
+    });
+
     [Fact]
     public Task A_password_can_be_copied_from_the_list_unless_it_may_only_be_used() => Run(async () =>
     {
@@ -264,6 +303,50 @@ public sealed class AppTests : IDisposable
         Assert.Equal(pair.PrivateKey, entry.PrivateKey);
         Assert.True(entry.UseOnly);
         Assert.StartsWith("-----BEGIN CERTIFICATE-----", entry.Certificate, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_website_gets_a_passkey_after_a_question_and_a_touch_and_editing_keeps_it(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        await using var desk = new RequestDesk(workspace);
+        var window = new Window { Width = 390, Height = 820, Content = new MainView { DataContext = new MainFrame(workspace) } };
+        window.Show();
+        var touches = yubiKey.Touches;
+        const string Wish = """{"challenge":"Y2hhbGxlbmdl","rp":{"id":"mail.example","name":"Mail"},"user":{"id":"eA","name":"obelix@gaul.example"}}""";
+
+        var creating = desk.AnswerAsync(new PasskeyRequest("browser extension", "https://mail.example", IsNew: true, Wish), CancellationToken.None);
+        var question = await QuestionAsync(workspace);
+        Assert.Contains("obelix@gaul.example", question.Message, StringComparison.Ordinal);
+        Save(window, $"{language}-20-passkey-question");
+        question.Yes();
+        Assert.Equal(ShellProblem.None, (await creating).Problem);
+        Assert.Equal(1, yubiKey.Touches - touches);
+        var signingIn = desk.AnswerAsync(new PasskeyRequest("browser extension", "https://mail.example", IsNew: false, """{"challenge":"Y2hhbGxlbmdl"}"""), CancellationToken.None);
+        (await QuestionAsync(workspace)).No();
+        Assert.Equal(ShellProblem.Refused, (await signingIn).Problem);
+
+        var database = workspace.Open.Databases.All[0];
+        var entry = Assert.Single(database.Entries);
+        workspace.Navigator.Go(new EntryPage(workspace, database.Id, entry.Id));
+        Save(window, $"{language}-21-passkey-entry");
+        var editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        workspace.Navigator.Go(editor);
+        Save(window, $"{language}-22-passkey-editor");
+        editor.Name = "Post";
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(("Post", entry.Passkey), (workspace.Open.Databases.All[0].Entries[0].Title, workspace.Open.Databases.All[0].Entries[0].Passkey));
+
+        editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        workspace.Navigator.Go(editor);
+        editor.RemovePasskeyCommand.Execute(null);
+        editor.SaveCommand.Execute(null);
+        Assert.Null(workspace.Open.Databases.All[0].Entries[0].Passkey);
+        window.Close();
     });
 
     [Fact]

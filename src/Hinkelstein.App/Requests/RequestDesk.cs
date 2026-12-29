@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 using Hinkelstein.Core.Filling;
+using Hinkelstein.Core.Passkeys;
 using Hinkelstein.Core.Shell;
 using Hinkelstein.Core.Shell.Signing;
 using Hinkelstein.Core.Shell.Ssh;
@@ -73,7 +74,10 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, ISigningApp
         if (await workspace.Dialogs.AskAsync(Describe(request), cancellation))
         {
             await workspace.Activity.TouchAsync(async stop => answer = await door.UseOnceAsync(
-                vault => ShellDesk.AnswerAsync(request, vault, logins => LoginQuestion.AskAsync(workspace.Dialogs, logins, string.Empty, Texts.Get("allow"), stop), TimeProvider.System), stop));
+                vault => request is PasskeyRequest passkey
+                    ? ShellDesk.AnswerAsync(passkey, vault, new PasskeyQuestions(workspace.Dialogs, stop))
+                    : ShellDesk.AnswerAsync(request, vault, logins => LoginQuestion.AskAsync(workspace.Dialogs, logins, string.Empty, Texts.Get("allow"), stop), TimeProvider.System),
+                stop));
             workspace.Sync?.NoteChange();
             workspace.Navigator.Current?.Refresh();
         }
@@ -192,9 +196,11 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, ISigningApp
             SecretRequest secrets => (Texts.Format("request.manySecrets", secrets.References.Count), string.Join('\n', secrets.References.Select(Bullet))),
             TokenRequest token => (Texts.Get("request.token"), Describe(token)),
             WebsiteRequest website => (Texts.Format("request.website", WebAddress.HostOf(website.Page)), string.Empty),
+            PasskeyRequest { IsNew: true } passkey => (Texts.Format("request.passkeyNew", WebAddress.HostOf(passkey.Page)), Bullet(Shorten(PasskeyDesk.AccountIn(passkey.Options) ?? string.Empty))),
+            PasskeyRequest passkey => (Texts.Format("request.passkey", WebAddress.HostOf(passkey.Page)), string.Empty),
             _ => (Texts.Get("request.unknown"), string.Empty),
         };
-        return new Question { Title = title, Message = $"{wish}\n\n{Texts.Format("request.purpose", Shorten(OneLine(request.Purpose)))}".Trim(), Accept = Texts.Get("allow"), Refuse = Texts.Get("refuse") };
+        return new Question { Title = title, Message = $"{wish}\n\n{Texts.Format("request.purpose", Shorten(OneLine(request.Purpose)))}".Trim(), Accept = Texts.Get("allow"), Refuse = Texts.Get(request is PasskeyRequest ? "request.passkeyOther" : "refuse") };
     }
 
     // From the request itself, not from what the program says about it.

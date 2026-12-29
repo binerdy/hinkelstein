@@ -1,10 +1,10 @@
-﻿using System.Security.Cryptography;
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hinkelstein.App.Entries;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
+using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Syncing;
 using Hinkelstein.Core.Syncing.Internet;
 
@@ -140,21 +140,10 @@ public sealed partial class SyncPage : Page, IDisposable
 
     private async Task<bool> OpenTunnelAsync(SyncInvitation from)
     {
-        try
-        {
-            if (await new TunnelDesk(this.workspace).PrepareAsync(this.left) is not { } program)
-            {
-                return false;
-            }
-
-            await from.OpenTunnelAsync(program, TunnelDesk.Http, this.left);
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or HttpRequestException or TimeoutException or OperationCanceledException
-            or UnauthorizedAccessException or CryptographicException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception)
-        {
-            return false;
-        }
+        TunnelProgram? program = null;
+        return await TunnelDesk.TryAsync(async () => program = await new TunnelDesk(this.workspace).PrepareAsync(this.left))
+            && program is not null
+            && await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, TunnelDesk.Http, this.left));
     }
 
     private void Visit(string text)

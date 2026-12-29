@@ -1,0 +1,26 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:devices="using:Hinkelstein.App.Devices"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Devices.LinkView"
+  x:DataType="devices:LinkPage">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="name" Text="{Binding Status}" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding HasCode}">
+        <StackPanel Spacing="12">
+          <f:QrCode Text="{Binding Code}" Width="280" Height="280" HorizontalAlignment="Center" />
+          <Button Command="{Binding UseInternetCommand}" Content="{f:Text sync.useInternet}" IsVisible="{Binding CanOpenTunnel}" HorizontalAlignment="Stretch" />
+          <Button Command="{Binding CopyCodeCommand}" Content="{f:Text link.copy}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </Border>
+      <Button Classes="primary" Command="{Binding ShowCodeCommand}" Content="{f:Text link.renew}" IsVisible="{Binding CanRenew}" HorizontalAlignment="Stretch" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

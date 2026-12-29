@@ -26,11 +26,27 @@ Now press **Ctrl+Shift+H** on a login page, or click the icon.
 
 What the icon tells you: `?` no login for this page, `off` Hinkelstein is not running, `!` something went wrong.
 
-## Other programs on Windows
+## Passkeys
+
+A passkey replaces the password: the website asks, you touch your YubiKey, done. A fake page cannot trick you, because a passkey answers only to the website it was made for.
+
+**On Android 14 or newer**, choose Hinkelstein in the phone settings as above. Then pick *With your YubiKey* when an app or website offers a passkey.
+
+**On your computer**, the browser extension needs one more permission: right-click its icon → *Options* → **Use passkeys from Hinkelstein**. From then on it runs on every website, because websites can ask for a passkey anywhere. Without the permission it sees only the page on which you click the icon.
+
+When a website asks, Hinkelstein comes to the front. *In the browser* hands the question back, for example if the passkey is on another device.
+
+> **Or register your YubiKey directly?** For your most important accounts, yes: that key can never be copied. A passkey in Hinkelstein is on all your devices and in your backup, so losing a YubiKey does not lock you out.
+
+## Other programs on Windows and Linux
 
 1. Click into the user name field.
 2. Press **Ctrl+Alt+H**.
 3. Choose the login and touch your YubiKey. Hinkelstein types user name, Tab, password.
+
+If another window comes to the front meanwhile, Hinkelstein stops typing.
+
+On Linux this needs a desktop with **X11**, such as Linux Mint, Xfce or MATE. On **Wayland**, the default of Ubuntu, Fedora and KDE, no program may know which window is in front. A password could end up in the wrong one, so Hinkelstein does not type there. Use copy and paste.
 
 > Not for websites. Typing cannot check the address.
 

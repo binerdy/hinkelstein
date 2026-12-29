@@ -9,7 +9,9 @@
 3. **Compare the number** on both screens. The same? Confirm on both.
 4. Unlock the new device with your YubiKey.
 
-The code works once and for three minutes.
+The code works once and for three minutes. It is a **secret**: if you copy it, send it only to the device you want to link.
+
+**Not in the same network, or does a firewall block the way?** Press **Connect over the internet** under the code, and wait until the page says that the code works over the internet too. Then scan it. The databases arrive the same way, so keep the page open until it says *Everything is the same*. This needs [cloudflared](#sync-over-the-internet), and the code must come from a Windows or Linux computer.
 
 > **Different numbers? Choose "Different".** Then someone is interfering.
 
@@ -54,5 +56,5 @@ They can now **read and change everything in this database**, and nothing else. 
 
 ## They do not find each other?
 
-- Both must be in the same network. Guest Wi-Fi often keeps devices apart.
+- Both must be in the same network, or [go over the internet](#sync-over-the-internet). Guest Wi-Fi often keeps devices apart.
 - Allow Hinkelstein in the firewall, for private networks. It uses port 47474 (TCP and UDP).

@@ -10,4 +10,6 @@ public enum ShellProblem
     NotAKey,
     NoVault,
     Unreadable,
+    AlreadyThere,
+    NotSupported,
 }

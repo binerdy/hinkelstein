@@ -1,13 +1,14 @@
 ﻿using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Hinkelstein.Core.Foundation.Networking;
+using Hinkelstein.Core.Foundation.Tunnels;
 
 namespace Hinkelstein.Core.Syncing.Internet;
 
 // The side that scanned the QR code. Tries the direct way first and stays with the way that worked.
 public sealed class SyncVisit(SyncHub hub, SyncCode code)
 {
-    private static readonly TimeSpan DirectTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RoundTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan Glance = TimeSpan.FromMilliseconds(250);
@@ -39,8 +40,11 @@ public sealed class SyncVisit(SyncHub hub, SyncCode code)
         {
             try
             {
-                using var client = await this.FindDirectWayAsync(cancellation).ConfigureAwait(false);
-                return await hub.SyncWithAsync(code.Device, client.GetStream(), null, cancellation).ConfigureAwait(false);
+                var direct = await DirectWay.FindAsync(code.Addresses, code.Port, cancellation).ConfigureAwait(false);
+                await using (direct.ConfigureAwait(false))
+                {
+                    return await hub.SyncWithAsync(code.Device, direct, null, cancellation).ConfigureAwait(false);
+                }
             }
             catch (Exception exception) when (IsTrouble(exception) && code.Tunnel.Length > 0 && !cancellation.IsCancellationRequested)
             {
@@ -77,45 +81,6 @@ public sealed class SyncVisit(SyncHub hub, SyncCode code)
         {
             this.usesTunnel = false;
             return false;
-        }
-    }
-
-    // A computer often has addresses that lead nowhere from outside, so all are tried at once.
-    private async Task<TcpClient> FindDirectWayAsync(CancellationToken cancellation)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        timeout.CancelAfter(DirectTimeout);
-        var attempts = code.Addresses.Select(address => this.ConnectAsync(address, timeout.Token)).ToList();
-        TcpClient? first = null;
-        await foreach (var attempt in Task.WhenEach(attempts).ConfigureAwait(false))
-        {
-            var client = await attempt.ConfigureAwait(false);
-            if (first is null && client is not null)
-            {
-                first = client;
-                await timeout.CancelAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                client?.Dispose();
-            }
-        }
-
-        return first ?? throw new IOException("There is no direct way.");
-    }
-
-    private async Task<TcpClient?> ConnectAsync(string address, CancellationToken cancellation)
-    {
-        var client = new TcpClient();
-        try
-        {
-            await client.ConnectAsync(address, code.Port, cancellation).ConfigureAwait(false);
-            return client;
-        }
-        catch (Exception exception) when (exception is SocketException or OperationCanceledException or ArgumentException)
-        {
-            client.Dispose();
-            return null;
         }
     }
 }

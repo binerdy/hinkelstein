@@ -24,6 +24,8 @@ public record EntryDraft
 
     public string PrivateKey { get; init; } = string.Empty;
 
+    public Passkey? Passkey { get; init; }
+
     // Hinkelstein signs with the private key but never shows it or hands it out.
     public bool UseOnly { get; init; }
 }

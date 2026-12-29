@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using Hinkelstein.Core.Filling;
 using Hinkelstein.Core.Foundation.Cryptography;
+using Hinkelstein.Core.Passkeys;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Shell.Tokens;
 using Hinkelstein.Core.Vaults;
@@ -36,6 +37,27 @@ public static class ShellDesk
         {
             return ShellAnswer.Failed(ShellProblem.NotAKey, exception.Message);
         }
+    }
+
+    public static async Task<ShellAnswer> AnswerAsync(PasskeyRequest request, OpenVault vault, IPasskeyQuestions questions)
+    {
+        // Only the phone knows for sure which app is asking.
+        var page = new PasskeyPage(request.Page);
+        if (!page.IsWebsite || !RequestLimits.Allow(request))
+        {
+            return ShellAnswer.Failed(ShellProblem.Unreadable);
+        }
+
+        var result = await PasskeyDesk.AnswerAsync(page, request.IsNew, request.Options, vault, questions).ConfigureAwait(false);
+        return result.Problem switch
+        {
+            PasskeyProblem.None => ShellAnswer.Of(result.Answer),
+            PasskeyProblem.Refused => ShellAnswer.Failed(ShellProblem.Refused),
+            PasskeyProblem.NotFound => ShellAnswer.Failed(ShellProblem.NotFound, page.Host),
+            PasskeyProblem.AlreadyThere => ShellAnswer.Failed(ShellProblem.AlreadyThere, page.Host),
+            PasskeyProblem.NotSupported => ShellAnswer.Failed(ShellProblem.NotSupported),
+            _ => ShellAnswer.Failed(ShellProblem.Unreadable),
+        };
     }
 
     private static ShellAnswer HandOver(SecretRequest request, OpenVault vault)

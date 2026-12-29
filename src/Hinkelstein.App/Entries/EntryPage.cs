@@ -109,6 +109,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
         [
             ("userName", entry.UserName, false),
             ("password", entry.Password, true),
+            ("passkey", entry.Passkey is { } passkey ? $"{passkey.Site} · {passkey.UserName}" : string.Empty, false),
             ("website", WebAddress.Shorten(entry.Website), false),
             ("publicKey", entry.PublicKey, false),
             ("privateKey", entry.PrivateKey, true),

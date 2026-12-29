@@ -47,15 +47,6 @@ public sealed partial class Question : ObservableObject
 
     internal Task<bool> Answer => this.answer.Task;
 
-    public Question Again() => new()
-    {
-        Title = this.Title,
-        Message = this.Message,
-        QrCode = this.QrCode,
-        Accept = this.Accept,
-        Refuse = this.Refuse,
-    };
-
     [RelayCommand]
     public void Yes()
     {

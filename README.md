@@ -4,6 +4,7 @@ A password manager without a server. Only your YubiKey opens it, and it is ready
 
 - **YubiKey every time** – PIN and touch for every login that leaves the vault. No master password, no fingerprint, no back door.
 - **No account, no cloud** – your phone and your computers sync directly with each other, even while they are locked. On the road, scan a QR code and they sync over the internet, still encrypted from end to end.
+- **Passkeys** – kept in the vault, on all your devices, and used only after a touch.
 - **Share with friends, family and teams** – a whole database at a time. Take it back, and Hinkelstein lists the passwords to change.
 - **Fills in logins** – in Android apps and browsers, on your computer with a browser extension that checks the address.
 - **For developers** – `hink`, PowerShell SecretManagement, an SSH agent and signing for other programs (PKCS#11), so secrets stay out of scripts and history.

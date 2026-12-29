@@ -74,6 +74,7 @@ internal static class BitwardenImport
     {
         UserName = Text(login, "username"),
         Password = Text(login, "password"),
+        Passkey = List(login, "fido2Credentials").Select(BitwardenPasskey.Read).FirstOrDefault(passkey => passkey is not null),
         Website = List(login, "uris").Select(uri => Text(uri, "uri")).FirstOrDefault() ?? string.Empty,
     };
 
@@ -84,7 +85,8 @@ internal static class BitwardenImport
             yield return new SkippedItem(title, SkipReason.OneTimeCode);
         }
 
-        if (List(login, "fido2Credentials").Any())
+        var passkeys = List(login, "fido2Credentials").Select(BitwardenPasskey.Read).ToList();
+        if (passkeys.Count > 1 || passkeys.Contains(null))
         {
             yield return new SkippedItem(title, SkipReason.Passkey);
         }

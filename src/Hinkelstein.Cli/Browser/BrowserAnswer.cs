@@ -1,3 +1,3 @@
 ﻿namespace Hinkelstein.Cli.Browser;
 
-internal sealed record BrowserAnswer(string? UserName, string? Password, string? Problem);
+internal sealed record BrowserAnswer(string? UserName = null, string? Password = null, string? Problem = null, string? Answer = null);

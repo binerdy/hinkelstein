@@ -1,6 +1,6 @@
 ﻿using System.Security.Cryptography;
 
-namespace Hinkelstein.Core.Syncing.Internet;
+namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // Cloudflare's program for the tunnel. It is fetched once the user agreed and checked before every start.
 public sealed class TunnelProgram(string folder, TunnelRelease release)

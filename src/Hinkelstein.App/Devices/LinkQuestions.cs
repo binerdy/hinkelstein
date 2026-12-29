@@ -1,4 +1,5 @@
-﻿using Hinkelstein.App.Foundation;
+﻿using System.Security.Cryptography;
+using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 using Hinkelstein.Core.Devices;
 
@@ -18,6 +19,10 @@ internal sealed class LinkQuestions(Workspace workspace) : ILinkDialog
         var question = new Question { Title = Texts.Get("link.enter"), Message = Texts.Get("link.enterHelp"), InputLabel = Texts.Get("link.code") };
         return await workspace.AskAsync(question) && IsUsable(workspace, question.Input.Trim()) ? question.Input.Trim() : null;
     }
+
+    public static bool IsTrouble(Exception exception) =>
+        exception is LinkRefusedException or IOException or InvalidDataException or InvalidOperationException or CryptographicException
+            or OperationCanceledException or System.Net.Sockets.SocketException or System.Text.Json.JsonException;
 
     public Task<bool> ConfirmAsync(string comparisonCode, string deviceName, string personName, bool isMine, CancellationToken cancellation) =>
         Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => workspace.Dialogs.AskAsync(

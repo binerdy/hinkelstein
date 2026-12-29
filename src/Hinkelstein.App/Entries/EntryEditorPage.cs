@@ -35,6 +35,7 @@ public sealed partial class EntryEditorPage : Page
         this.PublicKey = draft.PublicKey;
         this.PrivateKey = draft.UseOnly ? string.Empty : draft.PrivateKey;
         this.IsUseOnly = draft.UseOnly;
+        this.Passkey = draft.Passkey;
         if (id is null)
         {
             this.Generate();
@@ -86,6 +87,14 @@ public sealed partial class EntryEditorPage : Page
 
     [ObservableProperty]
     public partial bool IsUseOnly { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPasskey), nameof(PasskeyName))]
+    public partial Passkey? Passkey { get; private set; }
+
+    public bool HasPasskey => this.Passkey is not null;
+
+    public string PasskeyName => this.Passkey is { } passkey ? $"{passkey.Site} · {passkey.UserName}" : string.Empty;
 
     public bool IsLogin => this.Kind.Kind == EntryKind.Login;
 
@@ -158,6 +167,9 @@ public sealed partial class EntryEditorPage : Page
     });
 
     [RelayCommand]
+    private void RemovePasskey() => this.Passkey = null;
+
+    [RelayCommand]
     private void Save()
     {
         if (this.Name.Trim().Length == 0)
@@ -206,6 +218,7 @@ public sealed partial class EntryEditorPage : Page
             Password = this.HasPassword ? this.Password : string.Empty,
             Website = this.IsLogin ? this.Website : string.Empty,
             Notes = this.Notes,
+            Passkey = this.Passkey,
             Certificate = this.IsCertificate || this.IsKeyPair ? this.Certificate : string.Empty,
             PublicKey = this.IsKeyPair ? this.PublicKey : string.Empty,
             PrivateKey = this.IsKeyPair || this.IsCertificate ? hiddenKey ?? this.PrivateKey : string.Empty,

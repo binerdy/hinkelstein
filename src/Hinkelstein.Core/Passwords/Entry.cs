@@ -39,8 +39,16 @@ public sealed record Entry : EntryDraft
             Certificate = record["certificate"] ?? string.Empty,
             PublicKey = record["publicKey"] ?? string.Empty,
             PrivateKey = record["privateKey"] ?? string.Empty,
+            Passkey = Passkey.Read(record["passkey"]),
             UseOnly = record["useOnly"] is not null,
         };
+
+    // A passkey from a newer version may not be readable here, and saving the entry must not damage it.
+    internal static IEnumerable<(string Field, string? Value)> ChangesOf(EntryDraft draft, Record? before)
+    {
+        var hasNewPasskey = Passkey.Read(before?["passkey"]) != draft.Passkey;
+        return FieldsOf(draft).Where(change => change.Field != "passkey" || hasNewPasskey);
+    }
 
     internal static IEnumerable<(string Field, string? Value)> FieldsOf(EntryDraft draft) =>
     [
@@ -54,6 +62,7 @@ public sealed record Entry : EntryDraft
         ("certificate", draft.Certificate),
         ("publicKey", draft.PublicKey),
         ("privateKey", draft.PrivateKey),
+        ("passkey", draft.Passkey?.Print()),
         ("useOnly", draft.UseOnly ? "yes" : null),
     ];
 }

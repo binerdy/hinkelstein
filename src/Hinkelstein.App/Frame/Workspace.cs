@@ -79,10 +79,12 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     // Linking waits for another device without a touch on this one.
     internal TimeSpan Patience => (this.Activity.IsBusy, this.hasLeft) switch
     {
-        (false, _) => this.Navigator.Current?.Patience ?? TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes),
-        (true, true) => PatienceAfterLeaving,
-        _ => LinkOffer.Lifetime,
+        (_, true) => PatienceAfterLeaving,
+        (true, _) => LinkOffer.Lifetime,
+        _ => this.Navigator.Current?.Patience ?? TimeSpan.FromMinutes(this.Settings.Current.LockAfterMinutes),
     };
+
+    private bool IsWaiting => this.Navigator.Current?.IsWaiting == true;
 
     public void Start()
     {
@@ -327,7 +329,10 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         this.idleLock.NoteActivity();
         this.hasLeft = true;
-        this.LockWhenUnattended();
+        if (!this.IsWaiting)
+        {
+            this.LockWhenUnattended();
+        }
     }
 
     // An unfinished question or request must not keep the vault open for whoever comes by.
@@ -344,7 +349,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     private void LockIfUserLeftMeanwhile()
     {
-        if (this.Platform.IsAway)
+        if (this.Platform.IsAway && !this.IsWaiting)
         {
             this.LockWhenUnattended();
         }

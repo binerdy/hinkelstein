@@ -29,7 +29,8 @@ jobs:
 
       - run: dotnet build Hinkelstein.slnx -c Release
 
-      - run: dotnet test --solution Hinkelstein.slnx -c Release --no-build
+      # On Linux, a screen that exists only in memory lets the tests type into real windows.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} dotnet test --solution Hinkelstein.slnx -c Release --no-build
 
   android:
     runs-on: ubuntu-latest

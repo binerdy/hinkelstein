@@ -31,8 +31,11 @@
 | Open with the YubiKey | FIDO2 `hmac-secret`, with PIN and touch | 256 bits |
 | Recovery code | random | 256 bits |
 | Fingerprints | SHA-256, SHA-512 | |
+| Passkeys | ES256 (P-256) | what every website understands |
 
 ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are the American standards for the time after quantum computers. The code comes from .NET and [Bouncy Castle](https://www.bouncycastle.org). We did not invent an algorithm.
+
+**Passkeys are not ready for quantum computers.** Websites decide which method they accept, and today that is ES256. Inside the vault, a passkey is as well protected as everything else.
 
 ## Why two methods at once?
 
@@ -74,9 +77,10 @@ What travels over this connection is encrypted already. So your devices can sync
 
 ## What goes through Cloudflare?
 
-With **Sync now**, the same conversation travels through a [Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) if the devices cannot reach each other directly. All three steps above stay the same, so Cloudflare cannot read or change anything.
+With **Sync now** and when you link a device over the internet, the same conversation travels through a [Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) if the devices cannot reach each other directly. All three steps above stay the same, so Cloudflare cannot read or change anything.
 
-- **The QR code is no secret.** It says only where to knock. Whoever is not linked gets no answer.
+- **The QR code of Sync now is no secret.** It says only where to knock. Whoever is not linked gets no answer.
+- **The QR code for linking is a secret.** Cloudflare never sees it. Whoever cannot prove to know it gets no answer. It works once, and the number on both screens shows whether the right device came.
 - Hinkelstein accepts one exact version of Cloudflare's program and checks its fingerprint (SHA-256) before every start.
 - The tunnel gets a new random address each time and ends when you close the page.
 
@@ -95,7 +99,7 @@ Every release carries two signatures: Ed25519, made inside a YubiKey with a touc
 | a backup file | its date and rough size, how many databases and changes there are, the names you gave your YubiKeys |
 | your locked, switched-on phone or computer | the same. No titles, no user names, no passwords |
 | your Wi-Fi | that devices with Hinkelstein exist |
-| Cloudflare, during **Sync now** | the internet addresses of both devices, when and how much they sync |
+| Cloudflare, during **Sync now** and linking over the internet | the internet addresses of both devices, when and how much they sync |
 | your YubiKey without the PIN | nothing. After eight attempts it is blocked for good |
 | your YubiKey **and** the PIN **and** a device or backup | everything. Never keep the PIN with the YubiKey |
 

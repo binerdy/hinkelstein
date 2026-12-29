@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Hinkelstein.Core.Syncing.Internet;
+namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // The tunnel carries only web traffic, so our encrypted connection travels inside a WebSocket (RFC 6455).
 internal static class WebSocketDoor

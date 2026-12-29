@@ -24,6 +24,7 @@
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="Xamarin.AndroidX.Camera.Camera2" Version="1.6.1" />
     <PackageVersion Include="Xamarin.AndroidX.Camera.View" Version="1.6.1" />
+    <PackageVersion Include="Xamarin.AndroidX.Credentials" Version="1.6.0" />
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
   <ItemGroup Label="Tests">

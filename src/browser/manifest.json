@@ -1,14 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Hinkelstein",
-  "version": "1.0.0",
-  "description": "Fills in a login from Hinkelstein after you touch your YubiKey.",
+  "version": "1.1.0",
+  "default_locale": "en",
+  "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxyiGjuY1KPAfaz8m+iWgJcoHjIqRDgQ0Ou6cdeihtxp7A64XA9fUIW/nAoaaByihW6n8loBOBcbS1YC4NwZhMvAMVa+ZFWI9BTZSKZRxOkyCLKATrQIfikCyvhU0JTcQEl9jY04RrTAfYrL8xq+9tBR8KVzKKc716P3dr8+oVCJLSoY7ZYkJSuc4Da5WowNe7+yPld/czaLtxeiDiyK7Vqyvl802VUFmErb79T8rzvvVn3aEcJwxY22CygEJIWKG0RrxzMEf4kDSO1o37rYB8XeTQ6danIE3xseAzFpoTitKuHh4/yApoLhf8kqDJYmg+4Z5gzc7JIF7PkY5EwuzbwIDAQAB",
   "permissions": [
     "activeTab",
     "nativeMessaging",
     "scripting"
   ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "settings.html"
+  },
   "action": {
     "default_title": "Hinkelstein (Ctrl+Shift+H)",
     "default_icon": {

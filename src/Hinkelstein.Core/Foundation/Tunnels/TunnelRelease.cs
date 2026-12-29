@@ -1,6 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 
-namespace Hinkelstein.Core.Syncing.Internet;
+namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // One exact file with its fingerprint, so nothing else can ever be started in its place.
 public sealed record TunnelRelease(Uri Address, string Sha256, long Size)

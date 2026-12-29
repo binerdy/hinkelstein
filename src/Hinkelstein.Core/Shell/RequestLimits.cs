@@ -6,6 +6,7 @@ public static class RequestLimits
     private const int MostSecrets = 10;
     private const int LongestText = 200;
     private const int LongestClaims = 1000;
+    private const int LongestOptions = 50_000;
 
     public static bool Allow(ShellRequest request) => request switch
     {
@@ -13,6 +14,7 @@ public static class RequestLimits
         TokenRequest { Content: var content } token =>
             new[] { token.Reference, content.Issuer, content.Subject, content.Audience, content.KeyId, content.Algorithm }.All(IsShort)
             && (content.Claims?.Length ?? 0) <= LongestClaims,
+        PasskeyRequest passkey => IsShort(passkey.Page) && passkey.Options?.Length <= LongestOptions,
         _ => true,
     };
 

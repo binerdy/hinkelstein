@@ -15,7 +15,7 @@ public sealed partial class ConflictRow(string name, FieldVersion version, strin
 
     public string Description => Texts.Format("conflict.version", Texts.Get($"field.{name}"), who, Texts.Ago(version.Stamp.Time));
 
-    public bool CanReveal => this.IsSecret && !isUseOnly;
+    public bool CanReveal => this.IsSecret && !isUseOnly && name != "passkey";
 
     public string Value => this.IsSecret && !this.IsRevealed ? Hidden : version.Value ?? string.Empty;
 
@@ -23,7 +23,7 @@ public sealed partial class ConflictRow(string name, FieldVersion version, strin
     [NotifyPropertyChangedFor(nameof(Value))]
     public partial bool IsRevealed { get; private set; }
 
-    private bool IsSecret => name is "password" or "privateKey";
+    private bool IsSecret => name is "password" or "privateKey" or "passkey";
 
     [RelayCommand]
     private void Reveal() => this.IsRevealed = this.CanReveal && !this.IsRevealed;

@@ -47,7 +47,18 @@ public sealed class VaultTests
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");
         await Assert.ThrowsAsync<SecurityKeyException>(() => obelix.UnlockWith(new FakeYubiKey()));
-        await Assert.ThrowsAsync<WrongRecoveryCodeException>(() => obelix.UnlockWith(obelix.RecoveryCode[..^1] + "Z"));
+    }
+
+    [Fact]
+    public async Task A_recovery_code_with_a_wrong_last_character_is_refused()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var wrongEndings = "0123456789ABCDEFGHJKMNPQRSTVWXYZ".Where(ending => ending != obelix.RecoveryCode[^1]);
+
+        foreach (var ending in wrongEndings)
+        {
+            await Assert.ThrowsAsync<WrongRecoveryCodeException>(() => obelix.UnlockWith(obelix.RecoveryCode[..^1] + ending));
+        }
     }
 
     [Fact]

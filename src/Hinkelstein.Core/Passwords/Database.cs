@@ -70,6 +70,8 @@ public sealed partial class Database : IDisposable
 
     public DateTimeOffset? LastEditedAt => Latest(this.Records.Book.OfKind(Entry.RecordKind).Select(entry => entry.ChangedAt.Time));
 
+    internal bool CanWrite => this.Records.CanWrite;
+
     internal Members Members { get; }
 
     internal RecordDatabase Records { get; }
@@ -94,7 +96,7 @@ public sealed partial class Database : IDisposable
         return id;
     }
 
-    public void Edit(string entry, EntryDraft draft) => this.Records.Write(entry, Entry.RecordKind, Entry.FieldsOf(draft));
+    public void Edit(string entry, EntryDraft draft) => this.Records.Write(entry, Entry.RecordKind, Entry.ChangesOf(draft, this.Records.Book.Find(Entry.RecordKind, entry)));
 
     public void ResolveConflict(string entry, string field, string? value) => this.Records.Write(entry, Entry.RecordKind, (field, value));
 
@@ -118,7 +120,7 @@ public sealed partial class Database : IDisposable
 
     public void NoteUse(string entry, UseKind kind)
     {
-        if (this.Records.CanWrite)
+        if (this.CanWrite)
         {
             this.Records.Write(NewId(), UseRecordKind, ("entry", entry), ("use", kind.ToString()));
         }
@@ -213,7 +215,7 @@ public sealed partial class Database : IDisposable
 
     internal void IntroduceMe(string userName)
     {
-        if (this.Records.CanWrite)
+        if (this.CanWrite)
         {
             this.Records.Write(this.me, PersonKind, ("name", userName));
         }
