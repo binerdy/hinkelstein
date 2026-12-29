@@ -7,16 +7,14 @@
     <ApplicationId>io.github.binerdy.hinkelstein</ApplicationId>
     <ApplicationTitle>Hinkelstein</ApplicationTitle>
     <AppIcon>AppIcon</AppIcon>
-    <CodesignEntitlements>Entitlements.plist</CodesignEntitlements>
     <ProvisioningType>automatic</ProvisioningType>
     <!-- BouncyCastle looks up some algorithms by name; those we use are called directly. -->
     <NoWarn>$(NoWarn);IL2104</NoWarn>
   </PropertyGroup>
 
-  <!-- The simulator has no NFC and runs without a certificate from Apple. -->
+  <!-- The simulator has no NFC. It needs no certificate from Apple, but it stops apps that are not signed at all. -->
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">
-    <CodesignEntitlements />
-    <EnableCodeSigning>false</EnableCodeSigning>
+    <EnableDefaultCodesignEntitlements>false</EnableDefaultCodesignEntitlements>
   </PropertyGroup>
 
   <ItemGroup>

@@ -19,7 +19,8 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # GitHub counts the wait for a free Mac too.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -73,10 +74,15 @@ jobs:
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone"
           xcrun simctl install "$phone" "$(find .artifacts/bin/Hinkelstein.IPhone -name '*.app' -maxdepth 3 | head -1)"
-          xcrun simctl launch "$phone" io.github.binerdy.hinkelstein
+          # The first launch after booting sometimes fails without a reason: https://github.com/dotnet/macios/issues/26516
+          xcrun simctl launch "$phone" io.github.binerdy.hinkelstein || { sleep 20; xcrun simctl launch "$phone" io.github.binerdy.hinkelstein; }
           sleep 20
           xcrun simctl io "$phone" screenshot iphone.png
           xcrun simctl spawn "$phone" launchctl list | grep io.github.binerdy.hinkelstein
+
+      - name: Show why it stopped
+        if: failure()
+        run: head -c 30000 ~/Library/Logs/DiagnosticReports/Hinkelstein*.ips
 
       - uses: actions/upload-artifact@v6
         with:
