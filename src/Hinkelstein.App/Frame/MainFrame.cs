@@ -5,6 +5,7 @@ using Hinkelstein.App.Devices;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.SecurityKeys;
 using Hinkelstein.App.Settings;
+using Hinkelstein.App.Updating;
 
 namespace Hinkelstein.App.Frame;
 
@@ -32,6 +33,8 @@ public sealed partial class MainFrame : ObservableObject
     public Dialogs Dialogs => this.workspace.Dialogs;
 
     public Activity Activity => this.workspace.Activity;
+
+    public UpdateDesk Updates => this.workspace.Updates;
 
     public IReadOnlyList<Section> Sections { get; }
 

@@ -49,3 +49,9 @@ runs:
       run: |
         dotnet tool install -g vpk --version 1.2.161
         vpk pack --packId Hinkelstein --packTitle Hinkelstein --packAuthors binerdy --packVersion ${{ inputs.package }} --packDir publish --mainExe ${{ inputs.exe }} --icon ${{ inputs.icon }} --runtime ${{ inputs.runtime }} --channel ${{ inputs.channel }} --delta None --outputDir releases
+
+        # Versions up to 2026-12-29.3 only find a package that carries the name of its system.
+        if [ "${{ inputs.channel }}" = win ]; then
+          mv "releases/Hinkelstein-${{ inputs.package }}-full.nupkg" "releases/Hinkelstein-${{ inputs.package }}-win-full.nupkg"
+          sed -i 's/-full\.nupkg/-win-full.nupkg/' releases/releases.win.json releases/assets.win.json releases/RELEASES
+        fi

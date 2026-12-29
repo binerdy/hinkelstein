@@ -67,6 +67,12 @@ public sealed class UpdateTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(this.folder, "app.zip"));
     }
 
+    [Theory]
+    [InlineData("Hinkelstein-2026.1229.3-full.nupkg")]
+    [InlineData("Hinkelstein-2026.1229.3-linux-full.nupkg")]
+    public void The_packages_for_a_system_are_taken_from_its_list(string package) =>
+        Assert.Equal([package], PackageList.Read($$"""{"Assets":[{"PackageId":"Hinkelstein","Version":"2026.1229.3","Type":"Full","FileName":"{{package}}","Size":55519631}]}"""));
+
     [Fact]
     public async Task Without_known_signers_nothing_is_updated()
     {

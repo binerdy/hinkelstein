@@ -14,16 +14,17 @@ internal sealed class AndroidUpdater(Application application) : IUpdater
 
     public bool CanUpdate => this.finder.CanUpdate;
 
+    public async Task<string?> FindAsync(CancellationToken cancellation) => (await this.FindReleaseAsync(cancellation))?.Release.Version;
+
     public async Task<string?> PrepareAsync(CancellationToken cancellation)
     {
-        if (await this.finder.FindNewerAsync(AppVersion.Installed, cancellation) is not { } release
-            || release.Files.FirstOrDefault(file => file.Name.EndsWith(".apk", StringComparison.Ordinal)) is not { } package)
+        if (await this.FindReleaseAsync(cancellation) is not var (release, package))
         {
             return null;
         }
 
-        await this.finder.DownloadAsync(release, package.Name, SharedFiles.FolderOf(application), cancellation);
-        this.ready = SharedFiles.PathOf(application, package.Name);
+        await this.finder.DownloadAsync(release, package, SharedFiles.FolderOf(application), cancellation);
+        this.ready = SharedFiles.PathOf(application, package);
         return release.Version;
     }
 
@@ -46,4 +47,10 @@ internal sealed class AndroidUpdater(Application application) : IUpdater
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Hinkelstein");
         return client;
     }
+
+    private async Task<(ReleaseManifest Release, string Package)?> FindReleaseAsync(CancellationToken cancellation) =>
+        await this.finder.FindNewerAsync(AppVersion.Installed, cancellation) is { } release
+            && release.Files.FirstOrDefault(file => file.Name.EndsWith(".apk", StringComparison.Ordinal)) is { } package
+                ? (release, package.Name)
+                : null;
 }

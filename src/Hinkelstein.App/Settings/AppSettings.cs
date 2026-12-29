@@ -19,4 +19,10 @@ public sealed record AppSettings
     public bool AnswersSsh { get; init; } = true;
 
     public bool AnswersSigning { get; init; } = true;
+
+    public bool LooksForUpdates { get; init; } = true;
+
+    public DateTimeOffset? LookedForUpdatesAt { get; init; }
+
+    public string? NewestVersion { get; init; }
 }

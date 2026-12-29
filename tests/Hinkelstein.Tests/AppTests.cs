@@ -160,7 +160,7 @@ public sealed class AppTests : IDisposable
         Assert.Equal(Texts.Get("sync.decide"), shown.Detail);
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Phone", StringComparison.Ordinal));
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Laptop", StringComparison.Ordinal));
-        ShowOnBothScreens(language, laptop, phone);
+        ShowOnBothScreens(language, "13-sync", laptop, phone);
 
         var kept = scanning.Conflicts.Cards.Single().Rows.Single(row => row.Version.Value == "basalt");
         scanning.Conflicts.KeepCommand.Execute(kept);
@@ -325,6 +325,31 @@ public sealed class AppTests : IDisposable
     });
 
     [Fact]
+    public Task A_new_version_is_looked_for_once_a_day_and_installed_only_on_request() => Run(async () =>
+    {
+        var platform = new TestPlatform(this.folder, new FakeYubiKey()) { NewVersion = "2099-01-01.1" };
+        await using var workspace = await CreateVaultAsync(platform);
+        await workspace.Updates.LookIfDueAsync();
+        Assert.Equal(1, platform.UpdateSearches);
+        Assert.True(workspace.Updates.HasNews);
+        Assert.False(platform.IsUpdated);
+        ShowOnBothScreens("en", "14-update", workspace, workspace);
+
+        workspace.Settings.Change(settings => settings with { LookedForUpdatesAt = settings.LookedForUpdatesAt - TimeSpan.FromDays(1) });
+        await workspace.Updates.LookIfDueAsync();
+        Assert.Equal(2, platform.UpdateSearches);
+        workspace.Settings.Change(settings => settings with { LookedForUpdatesAt = null, LooksForUpdates = false });
+        await workspace.Updates.LookIfDueAsync();
+        Assert.Equal(2, platform.UpdateSearches);
+
+        workspace.Lock();
+        var installing = workspace.Updates.InstallCommand.ExecuteAsync(null);
+        (await QuestionAsync(workspace)).Yes();
+        await installing;
+        Assert.True(platform.IsUpdated);
+    });
+
+    [Fact]
     public Task A_firmware_unknown_at_first_is_filled_in_by_a_later_unlock() => Run(async () =>
     {
         var yubiKey = new FakeYubiKey { Firmware = null };
@@ -406,13 +431,13 @@ public sealed class AppTests : IDisposable
         change(open.Databases.All[0]);
     }
 
-    private static void ShowOnBothScreens(string language, Workspace laptop, Workspace phone)
+    private static void ShowOnBothScreens(string language, string name, Workspace laptop, Workspace phone)
     {
-        foreach (var (name, workspace, width) in new[] { ("laptop", laptop, 1040), ("phone", phone, 390) })
+        foreach (var (device, workspace, width) in new[] { ("laptop", laptop, 1040), ("phone", phone, 390) })
         {
             var window = new Window { Width = width, Height = 820, Content = new MainView { DataContext = new MainFrame(workspace) } };
             window.Show();
-            Save(window, $"{language}-13-sync-{name}");
+            Save(window, $"{language}-{name}-{device}");
             AssertFits(window);
             window.Close();
         }

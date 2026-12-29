@@ -23,9 +23,11 @@ internal sealed class DesktopUpdater : IUpdater
         _ => "linux",
     };
 
+    public async Task<string?> FindAsync(CancellationToken cancellation) => (await this.FindReleaseAsync(cancellation))?.Version;
+
     public async Task<string?> PrepareAsync(CancellationToken cancellation)
     {
-        if (await this.finder.FindNewerAsync(AppVersion.Installed, cancellation) is not { } release)
+        if (await this.FindReleaseAsync(cancellation) is not { } release)
         {
             return null;
         }
@@ -35,10 +37,11 @@ internal sealed class DesktopUpdater : IUpdater
             Directory.Delete(this.folder, recursive: true);
         }
 
-        var needed = release.Files.Where(file => file.Name == $"releases.{Channel}.json" || file.Name.EndsWith($"-{Channel}-full.nupkg", StringComparison.Ordinal));
-        foreach (var file in needed)
+        var list = PackageList.NameFor(Channel);
+        await this.finder.DownloadAsync(release, list, this.folder, cancellation);
+        foreach (var package in PackageList.Read(await File.ReadAllTextAsync(Path.Combine(this.folder, list), cancellation)))
         {
-            await this.finder.DownloadAsync(release, file.Name, this.folder, cancellation);
+            await this.finder.DownloadAsync(release, package, this.folder, cancellation);
         }
 
         var manager = new UpdateManager(new SimpleFileSource(new DirectoryInfo(this.folder)));
@@ -66,4 +69,9 @@ internal sealed class DesktopUpdater : IUpdater
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Hinkelstein");
         return client;
     }
+
+    private async Task<ReleaseManifest?> FindReleaseAsync(CancellationToken cancellation) =>
+        await this.finder.FindNewerAsync(AppVersion.Installed, cancellation) is { } release && release.Files.Any(file => file.Name == PackageList.NameFor(Channel))
+            ? release
+            : null;
 }

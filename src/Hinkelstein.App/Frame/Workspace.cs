@@ -4,6 +4,7 @@ using Hinkelstein.App.Databases;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
+using Hinkelstein.App.Updating;
 using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Backups;
 using Hinkelstein.Core.Devices;
@@ -17,10 +18,10 @@ namespace Hinkelstein.App.Frame;
 public sealed class Workspace : ObservableObject, IAsyncDisposable
 {
     private static readonly TimeSpan PatienceAfterLeaving = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan BackupCheckInterval = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ChoreInterval = TimeSpan.FromMinutes(15);
 
     private readonly IdleLock idleLock;
-    private readonly DispatcherTimer backupTimer;
+    private readonly DispatcherTimer choreTimer;
     private bool isOpenedByRecoveryCode;
     private bool isClosed;
     private bool hasLeft;
@@ -35,7 +36,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Place = new VaultPlace(Path.Combine(platform.DataFolder, "vault"), platform.Protection, TimeProvider.System);
         this.SecurityKey = platform.CreateSecurityKey(this.Dialogs);
         this.idleLock = new IdleLock(() => this.Patience, this.LockOrStop);
-        this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
+        this.choreTimer = new DispatcherTimer(ChoreInterval, DispatcherPriority.Background, (_, _) => this.DoChores());
+        this.Updates = new UpdateDesk(this);
         platform.Left += (_, _) => this.NoteLeaving();
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
@@ -60,6 +62,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public Activity Activity { get; }
 
+    public UpdateDesk Updates { get; }
+
     public VaultDoor? Door { get; private set; }
 
     public SyncHub? Sync { get; private set; }
@@ -82,6 +86,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public void Start()
     {
+        this.choreTimer.Start();
+        _ = this.Updates.LookIfDueAsync();
         if (!Vault.ExistsIn(this.Place))
         {
             this.Navigator.Start(new WelcomePage(this));
@@ -97,7 +103,6 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         this.Door = new VaultDoor(vault, this.SecurityKey);
         this.OnPropertyChanged(nameof(this.Door));
-        this.backupTimer.Start();
         this.StartSync(vault);
     }
 
@@ -231,7 +236,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.isClosed = true;
         this.Navigator.Current?.Leave();
         this.idleLock.Dispose();
-        this.backupTimer.Stop();
+        this.choreTimer.Stop();
         this.Door?.Dispose();
         if (this.Sync is not null)
         {
@@ -288,6 +293,12 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         }
 
         this.Navigator.Current?.NotePresence();
+    }
+
+    private void DoChores()
+    {
+        _ = this.BackUpIfDueAsync();
+        _ = this.Updates.LookIfDueAsync();
     }
 
     private void NoteLeaving()

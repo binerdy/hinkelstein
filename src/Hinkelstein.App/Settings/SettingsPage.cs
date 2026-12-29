@@ -20,6 +20,7 @@ public sealed partial class SettingsPage : Page
         this.AnswersPrograms = settings.AnswersPrograms;
         this.AnswersSsh = settings.AnswersSsh;
         this.AnswersSigning = settings.AnswersSigning;
+        this.LooksForUpdates = settings.LooksForUpdates;
     }
 
     public override string Title => Texts.Get("settings.title");
@@ -69,6 +70,9 @@ public sealed partial class SettingsPage : Page
     [ObservableProperty]
     public partial bool AnswersSigning { get; set; }
 
+    [ObservableProperty]
+    public partial bool LooksForUpdates { get; set; }
+
     public override void Refresh() => _ = this.ShowLastBackupAsync();
 
     public override void Leave() => this.SaveUserName();
@@ -103,19 +107,7 @@ public sealed partial class SettingsPage : Page
     private Task BackUpNowAsync() => this.workspace.Activity.RunAsync("busy.backup", this.BackUpAsync);
 
     [RelayCommand]
-    private Task UpdateAsync() => this.workspace.Activity.RunAsync("busy.update", async cancellation =>
-    {
-        if (await this.workspace.Platform.Updater.PrepareAsync(cancellation) is not { } version)
-        {
-            this.workspace.Activity.Tell(Texts.Get("update.none"));
-            return;
-        }
-
-        if (await this.workspace.Dialogs.AskAsync(new Question { Title = Texts.Format("update.ready", version), Accept = Texts.Get("update.install") }, cancellation))
-        {
-            this.workspace.Platform.Updater.InstallAndRestart();
-        }
-    });
+    private Task UpdateAsync() => this.workspace.Updates.InstallAsync();
 
     partial void OnThemeChanged(Option value) => this.Save(settings => settings with { Theme = (AppTheme)value.Value! });
 
@@ -128,6 +120,8 @@ public sealed partial class SettingsPage : Page
     partial void OnAnswersSshChanged(bool value) => this.Save(settings => settings with { AnswersSsh = value });
 
     partial void OnAnswersSigningChanged(bool value) => this.Save(settings => settings with { AnswersSigning = value });
+
+    partial void OnLooksForUpdatesChanged(bool value) => this.Save(settings => settings with { LooksForUpdates = value });
 
     private void Save(Func<AppSettings, AppSettings> change)
     {
