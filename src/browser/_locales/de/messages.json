@@ -1,0 +1,5 @@
+{
+  "description": { "message": "Füllt ein Login aus Hinkelstein ein, nachdem du deinen YubiKey berührt hast." },
+  "passkeys": { "message": "Passkeys aus Hinkelstein benutzen" },
+  "passkeysHelp": { "message": "Webseiten fragen dann zuerst Hinkelstein, wenn du einen Passkey erstellst oder dich mit einem anmeldest. Dafür erlaubt der Browser der Erweiterung, auf jeder Webseite zu arbeiten. Ohne das sieht sie nur die Seite, auf der du ihr Symbol anklickst." }
+}

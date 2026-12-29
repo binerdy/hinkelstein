@@ -1,0 +1,5 @@
+{
+  "description": { "message": "Fills in a login from Hinkelstein after you touch your YubiKey." },
+  "passkeys": { "message": "Use passkeys from Hinkelstein" },
+  "passkeysHelp": { "message": "Websites then ask Hinkelstein first when you create a passkey or sign in with one. For this, the browser allows the extension to work on every website. Without it, the extension sees only the page on which you click its icon." }
+}

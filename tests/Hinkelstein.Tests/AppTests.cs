@@ -20,6 +20,7 @@ using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Passwords;
+using Hinkelstein.Core.Shell;
 using Hinkelstein.Core.Syncing;
 using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
@@ -302,6 +303,50 @@ public sealed class AppTests : IDisposable
         Assert.Equal(pair.PrivateKey, entry.PrivateKey);
         Assert.True(entry.UseOnly);
         Assert.StartsWith("-----BEGIN CERTIFICATE-----", entry.Certificate, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_website_gets_a_passkey_after_a_question_and_a_touch_and_editing_keeps_it(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        await using var desk = new RequestDesk(workspace);
+        var window = new Window { Width = 390, Height = 820, Content = new MainView { DataContext = new MainFrame(workspace) } };
+        window.Show();
+        var touches = yubiKey.Touches;
+        const string Wish = """{"challenge":"Y2hhbGxlbmdl","rp":{"id":"mail.example","name":"Mail"},"user":{"id":"eA","name":"obelix@gaul.example"}}""";
+
+        var creating = desk.AnswerAsync(new PasskeyRequest("browser extension", "https://mail.example", IsNew: true, Wish), CancellationToken.None);
+        var question = await QuestionAsync(workspace);
+        Assert.Contains("obelix@gaul.example", question.Message, StringComparison.Ordinal);
+        Save(window, $"{language}-20-passkey-question");
+        question.Yes();
+        Assert.Equal(ShellProblem.None, (await creating).Problem);
+        Assert.Equal(1, yubiKey.Touches - touches);
+        var signingIn = desk.AnswerAsync(new PasskeyRequest("browser extension", "https://mail.example", IsNew: false, """{"challenge":"Y2hhbGxlbmdl"}"""), CancellationToken.None);
+        (await QuestionAsync(workspace)).No();
+        Assert.Equal(ShellProblem.Refused, (await signingIn).Problem);
+
+        var database = workspace.Open.Databases.All[0];
+        var entry = Assert.Single(database.Entries);
+        workspace.Navigator.Go(new EntryPage(workspace, database.Id, entry.Id));
+        Save(window, $"{language}-21-passkey-entry");
+        var editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        workspace.Navigator.Go(editor);
+        Save(window, $"{language}-22-passkey-editor");
+        editor.Name = "Post";
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(("Post", entry.Passkey), (workspace.Open.Databases.All[0].Entries[0].Title, workspace.Open.Databases.All[0].Entries[0].Passkey));
+
+        editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        workspace.Navigator.Go(editor);
+        editor.RemovePasskeyCommand.Execute(null);
+        editor.SaveCommand.Execute(null);
+        Assert.Null(workspace.Open.Databases.All[0].Entries[0].Passkey);
+        window.Close();
     });
 
     [Fact]

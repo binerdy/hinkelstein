@@ -37,7 +37,7 @@ public sealed class FillDesk(Workspace workspace)
                 return;
             }
 
-            if (await this.ChooseDatabaseAsync(vault, cancellation) is { } database)
+            if (await DatabaseQuestion.AskAsync(workspace.Dialogs, vault.Databases.All, cancellation) is { } database)
             {
                 database.Add(new EntryDraft { Title = place, UserName = userName, Password = password, Website = address });
             }
@@ -82,22 +82,5 @@ public sealed class FillDesk(Workspace workspace)
         var chosen = await LoginQuestion.AskAsync(workspace.Dialogs, all, message, accept, cancellation);
         chosen?.Database.Edit(chosen.Entry.Id, chosen.Entry with { Website = $"{chosen.Entry.Website} {address}".Trim() });
         return chosen;
-    }
-
-    private async Task<Database?> ChooseDatabaseAsync(OpenVault vault, CancellationToken cancellation)
-    {
-        var databases = vault.Databases.All;
-        if (databases is [var only])
-        {
-            return only;
-        }
-
-        var question = new Question
-        {
-            Title = Texts.Get("fill.database"),
-            Choices = [.. databases.Select(database => new Choice(database.Name, string.Empty, database))],
-            Accept = Texts.Get("save"),
-        };
-        return await workspace.Dialogs.AskAsync(question, cancellation) ? (Database)question.Chosen!.Value : null;
     }
 }

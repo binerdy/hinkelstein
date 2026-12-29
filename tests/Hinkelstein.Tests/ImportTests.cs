@@ -1,4 +1,7 @@
-﻿using System.Text;
+﻿using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Hinkelstein.Core.Importing;
 using Hinkelstein.Core.Passwords;
 
@@ -57,6 +60,33 @@ public sealed class ImportTests
         Assert.Equal(("Village", "obelix", "pw", "https://mail.example", "PIN: 4711"), (mail.Group, mail.UserName, mail.Password, mail.Website, mail.Notes));
         Assert.Equal((EntryKind.Note, "potion"), (result.Entries[1].Draft.Kind, result.Entries[1].Draft.Notes));
         Assert.Equal([SkipReason.OneTimeCode, SkipReason.Passkey, SkipReason.UnknownKind], result.Skipped.Select(item => item.Reason));
+    }
+
+    [Theory]
+    [InlineData("4a5e1e4b-aab8-4bf3-8f1d-0c2f6a1b9d10", "0", "Sl4eS6q4S_OPHQwvahudEA")]
+    [InlineData("b64.AQID", "0", "AQID")]
+    [InlineData("b64.AQID", "7", null)]
+    [InlineData("x", "0", null)]
+    public void Passkeys_come_along_from_Bitwarden_if_websites_will_accept_them(string id, string counter, string? expected)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var json = JsonSerializer.Serialize(new
+        {
+            items = new[]
+            {
+                new
+                {
+                    type = 1,
+                    name = "Mail",
+                    login = new { fido2Credentials = new[] { new { credentialId = id, keyValue = Base64Url.EncodeToString(key.ExportPkcs8PrivateKey()), rpId = "mail.example", userHandle = "eA", userName = "obelix", counter } } },
+                },
+            },
+        });
+
+        var result = Read(json);
+
+        Assert.Equal(expected, result.Entries[0].Draft.Passkey?.Id);
+        Assert.Equal(expected is null ? 1 : 0, result.Skipped.Count);
     }
 
     [Theory]

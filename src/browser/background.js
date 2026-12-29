@@ -9,7 +9,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   await showBadge(tab.id, "…");
   try {
     const page = new URL(tab.url);
-    const answer = await chrome.runtime.sendNativeMessage(HOST, { page: page.origin });
+    const answer = await askHinkelstein({ page: page.origin });
     if (answer.problem) {
       await showBadge(tab.id, PROBLEMS[answer.problem] ?? "!");
       return;
@@ -25,6 +25,46 @@ chrome.action.onClicked.addListener(async (tab) => {
     await showBadge(tab.id, "!");
   }
 });
+
+// Content scripts for passkeys exist only as long as the user allows them in the settings of the extension.
+async function updatePasskeys() {
+  const isAllowed = await chrome.permissions.contains({ origins: ["https://*/*"] });
+  const registered = await chrome.scripting.getRegisteredContentScripts();
+  if (registered.length > 0) {
+    await chrome.scripting.unregisterContentScripts();
+  }
+
+  if (isAllowed) {
+    const everywhere = { matches: ["https://*/*"], runAt: "document_start" };
+    await chrome.scripting.registerContentScripts([
+      { ...everywhere, id: "bridge", js: ["passkeys-bridge.js"], world: "ISOLATED" },
+      { ...everywhere, id: "page", js: ["passkeys-page.js"], world: "MAIN" },
+    ]);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(updatePasskeys);
+chrome.permissions.onAdded.addListener(updatePasskeys);
+chrome.permissions.onRemoved.addListener(updatePasskeys);
+
+chrome.runtime.onMessage.addListener(({ kind, options }, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0) {
+    return false;
+  }
+
+  askHinkelstein({ page: new URL(sender.url).origin, passkey: kind, options }).then(reply, () => reply({ problem: "NotRunning" }));
+  return true;
+});
+
+// An open connection keeps the browser from stopping this script while the user looks for the YubiKey.
+function askHinkelstein(question) {
+  return new Promise((resolve, reject) => {
+    const connection = chrome.runtime.connectNative(HOST);
+    connection.onMessage.addListener(resolve);
+    connection.onDisconnect.addListener(() => reject(new Error(chrome.runtime.lastError?.message)));
+    connection.postMessage(question);
+  });
+}
 
 function showBadge(tabId, text) {
   return chrome.action.setBadgeText({ tabId, text });

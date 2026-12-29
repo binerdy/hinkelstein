@@ -8,6 +8,7 @@ namespace Hinkelstein.Cli.Browser;
 internal static class NativeHost
 {
     private const int LargestMessage = 64 * 1024;
+    private const string Purpose = "browser extension";
 
     public static bool IsCalledByBrowser(string[] args) =>
         args is [var first, ..]
@@ -38,17 +39,23 @@ internal static class NativeHost
     {
         try
         {
-            var page = JsonSerializer.Deserialize(message, BrowserJson.Default.BrowserMessage)!.Page;
-            var values = await ShellClient.AskAsync(new WebsiteRequest("browser extension", page), CancellationToken.None);
-            return new BrowserAnswer(values[0], values[1], null);
+            var asked = JsonSerializer.Deserialize(message, BrowserJson.Default.BrowserMessage)!;
+            if (asked.Passkey is not null)
+            {
+                var answers = await ShellClient.AskAsync(new PasskeyRequest(Purpose, asked.Page, asked.Passkey == "create", asked.Options ?? string.Empty), CancellationToken.None);
+                return new BrowserAnswer(Answer: answers[0]);
+            }
+
+            var values = await ShellClient.AskAsync(new WebsiteRequest(Purpose, asked.Page), CancellationToken.None);
+            return new BrowserAnswer(values[0], values[1]);
         }
         catch (ShellException exception)
         {
-            return new BrowserAnswer(null, null, exception.Problem.ToString());
+            return new BrowserAnswer(Problem: exception.Problem.ToString());
         }
         catch (Exception exception) when (exception is TimeoutException or IOException or JsonException)
         {
-            return new BrowserAnswer(null, null, "NotRunning");
+            return new BrowserAnswer(Problem: "NotRunning");
         }
     }
 }

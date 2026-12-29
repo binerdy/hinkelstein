@@ -40,6 +40,12 @@
       <TextBlock Text="{f:Text field.website}" IsVisible="{Binding IsLogin}" />
       <TextBox Text="{Binding Website}" IsVisible="{Binding IsLogin}" PlaceholderText="https://" />
 
+      <TextBlock Text="{f:Text field.passkey}" IsVisible="{Binding HasPasskey}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasPasskey}">
+        <TextBlock Text="{Binding PasskeyName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Classes="danger" Command="{Binding RemovePasskeyCommand}" Content="{f:Text remove}" />
+      </Grid>
+
       <TextBlock Text="{f:Text field.certificate}" IsVisible="{Binding IsCertificate}" />
       <TextBox Classes="mono" Text="{Binding Certificate}" IsVisible="{Binding IsCertificate}" AcceptsReturn="True" MaxHeight="160" />
       <Button Command="{Binding LoadCertificateCommand}" Content="{f:Text entry.load}" IsVisible="{Binding IsCertificate}" />
