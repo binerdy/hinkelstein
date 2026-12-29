@@ -141,9 +141,9 @@ public sealed partial class SyncPage : Page, IDisposable
     private async Task<bool> OpenTunnelAsync(SyncInvitation from)
     {
         TunnelProgram? program = null;
-        return await TunnelDesk.TryAsync(async () => program = await new TunnelDesk(this.workspace).PrepareAsync(this.left))
+        return await TunnelDesk.TryAsync(async () => program = await this.workspace.Tunnels.PrepareAsync(this.left))
             && program is not null
-            && await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, TunnelDesk.Http, this.left));
+            && await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
     }
 
     private void Visit(string text)

@@ -47,6 +47,8 @@ internal sealed class DesktopPlatform : IPlatform
 
     private static Window? Window => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
+    public bool IsFrom(string publisher, string program) => !OperatingSystem.IsWindows() || ProgramSignature.IsFrom(publisher, program);
+
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) =>
         WindowsSecurityKey.IsSupported
             ? new WindowsSecurityKey(() => Window?.TryGetPlatformHandle()?.Handle ?? 0)

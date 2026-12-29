@@ -31,6 +31,9 @@ public interface IPlatform
 
     IUpdater Updater { get; }
 
+    // Only Windows programs say who made them, so elsewhere there is nothing to check.
+    bool IsFrom(string publisher, string program) => true;
+
     ISecurityKey CreateSecurityKey(Dialogs dialogs);
 
     Task<string?> ScanCodeAsync(CancellationToken cancellation);

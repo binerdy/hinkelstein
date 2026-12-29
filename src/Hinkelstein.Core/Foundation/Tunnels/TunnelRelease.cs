@@ -1,27 +1,47 @@
 ﻿using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace Hinkelstein.Core.Foundation.Tunnels;
 
-// One exact file with its fingerprint, so nothing else can ever be started in its place.
-public sealed record TunnelRelease(Uri Address, string Sha256, long Size)
+// One exact file of Cloudflare with its fingerprint.
+public sealed partial record TunnelRelease(string Version, string Sha256, long Size)
 {
-    private const string Folder = "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/";
+    private const long MostSize = 200_000_000;
+    private const string DigestKind = "sha256:";
 
-    public static TunnelRelease? ForThisComputer { get; } = Find();
+    // The version Hinkelstein was tested with. It is also the oldest one that gets installed.
+    public static TunnelRelease? BuiltIn { get; } = FileName switch
+    {
+        "cloudflared-windows-amd64.exe" => new("2026.12.2", "6957105ACAF646BD45A85F651057BDE93738A7124DC41D6324F8ABFE530A7264", 56006800),
+        "cloudflared-linux-amd64" => new("2026.12.2", "758796D8FDEA3C095A6899865E50A7A80B99D12D63A6E0E881AC14DCB1DA51C2", 40733367),
+        _ => null,
+    };
+
+    public Uri Address => new($"https://github.com/cloudflare/cloudflared/releases/download/{this.Version}/{FileName}", UriKind.Absolute);
 
     public int Megabytes => (int)Math.Round(this.Size / 1_000_000.0);
 
-    private static TunnelRelease? Find()
+    private static string? FileName => true switch
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return Of("cloudflared-windows-amd64.exe", "6957105ACAF646BD45A85F651057BDE93738A7124DC41D6324F8ABFE530A7264", 56006800);
-        }
+        _ when OperatingSystem.IsWindows() => "cloudflared-windows-amd64.exe",
+        _ when OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && RuntimeInformation.OSArchitecture == Architecture.X64 => "cloudflared-linux-amd64",
+        _ => null,
+    };
 
-        return OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && RuntimeInformation.OSArchitecture == Architecture.X64
-            ? Of("cloudflared-linux-amd64", "758796D8FDEA3C095A6899865E50A7A80B99D12D63A6E0E881AC14DCB1DA51C2", 40733367)
+    public bool IsNewerThan(string version) => System.Version.Parse(this.Version) > System.Version.Parse(version);
+
+    // Null if GitHub does not describe the file well enough to check it.
+    internal static TunnelRelease? From(GitHubRelease release)
+    {
+        var file = release.Assets.FirstOrDefault(asset => asset.Name == FileName);
+        return file?.Digest is { } digest && Digest().IsMatch(digest) && Number().IsMatch(release.TagName) && file.Size is > 0 and <= MostSize
+            ? new TunnelRelease(release.TagName, digest[DigestKind.Length..].ToUpperInvariant(), file.Size)
             : null;
     }
 
-    private static TunnelRelease Of(string file, string sha256, long size) => new(new Uri(Folder + file, UriKind.Absolute), sha256, size);
+    [GeneratedRegex(@"^sha256:[0-9a-fA-F]{64}\z")]
+    private static partial Regex Digest();
+
+    [GeneratedRegex(@"^20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,3}\z")]
+    private static partial Regex Number();
 }

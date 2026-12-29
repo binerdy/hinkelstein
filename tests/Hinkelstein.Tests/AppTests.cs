@@ -149,7 +149,7 @@ public sealed class AppTests : IDisposable
         var devices = new DevicesPage(laptop);
         laptop.Navigator.Start(devices);
         var opening = devices.SyncNowCommand.ExecuteAsync(null);
-        if (TunnelRelease.ForThisComputer is not null)
+        if (TunnelRelease.BuiltIn is not null)
         {
             (await QuestionAsync(laptop)).No();
         }
@@ -459,6 +459,47 @@ public sealed class AppTests : IDisposable
         (await QuestionAsync(workspace)).Yes();
         await installing;
         Assert.True(platform.IsUpdated);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task Cloudflared_is_installed_with_one_click_and_later_updated_with_another(string language) => Run(async () =>
+    {
+        Assert.SkipUnless(TunnelDesk.IsPossibleHere, "There is no tunnel for this computer.");
+        Texts.Use(language);
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
+        using var gitHub = new FakeGitHub();
+        using var http = new HttpClient(gitHub);
+        var tunnels = new TunnelDesk(workspace, http);
+        await tunnels.LookIfDueAsync();
+        Assert.Equal((0, Texts.Get("tunnel.missing")), (gitHub.Searches, tunnels.Status));
+
+        await tunnels.InstallCommand.ExecuteAsync(null);
+        Assert.Equal((Texts.Format("tunnel.installed", "2099.1.0"), false, Texts.Get("update.check")), (tunnels.Status, tunnels.HasNews, tunnels.NextStep));
+
+        gitHub.Version = "2099.2.0";
+        await tunnels.LookIfDueAsync();
+        Assert.False(tunnels.HasNews);
+        workspace.Settings.Change(settings => settings with { LookedForTunnelAt = settings.LookedForTunnelAt - TimeSpan.FromDays(1) });
+        await tunnels.LookIfDueAsync();
+        Assert.Equal(("2099.1.0", true, Texts.Format("update.offer", "2099.2.0")), (tunnels.Installed, tunnels.HasNews, tunnels.NextStep));
+
+        await workspace.Tunnels.FindAsync(default);
+        workspace.Settings.Change(settings => settings with { NewestVersion = "2099-01-01.1" });
+        workspace.Navigator.Start(new SettingsPage(workspace));
+        ShowOnBothScreens(language, "15-tunnel", workspace, workspace);
+
+        await tunnels.InstallCommand.ExecuteAsync(null);
+        Assert.Equal(("2099.2.0", false), (tunnels.Installed, tunnels.HasNews));
+
+        gitHub.Version = "2099.1.5";
+        await tunnels.InstallCommand.ExecuteAsync(null);
+        Assert.Equal("2099.2.0", tunnels.Installed);
+
+        gitHub.IsOffline = true;
+        await tunnels.InstallCommand.ExecuteAsync(null);
+        Assert.Equal((Texts.Get("problem.internet"), "2099.2.0"), (workspace.Activity.Notice, tunnels.Installed));
     });
 
     [Fact]

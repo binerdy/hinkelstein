@@ -53,6 +53,15 @@
         </StackPanel>
       </Border>
 
+      <TextBlock Classes="heading" Text="{f:Text tunnel.title}" IsVisible="{Binding CanUseTunnels}" />
+      <Border Classes="card" IsVisible="{Binding CanUseTunnels}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="soft" Text="{f:Text tunnel.help}" />
+          <TextBlock Text="{Binding Tunnels.Status}" />
+          <Button Command="{Binding Tunnels.InstallCommand}" Content="{Binding Tunnels.NextStep}" />
+        </StackPanel>
+      </Border>
+
       <TextBlock Classes="heading" Text="{f:Text settings.security}" />
       <Border Classes="card">
         <StackPanel Classes="form" Spacing="10">

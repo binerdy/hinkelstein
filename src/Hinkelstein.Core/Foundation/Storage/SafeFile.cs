@@ -19,7 +19,7 @@ internal static class SafeFile
     }
 
     // Virus scanners on Windows hold on to fresh files for a moment.
-    private static void MovePatiently(string draft, string path)
+    public static void MovePatiently(string draft, string path)
     {
         var attempt = 1;
         while (true)
