@@ -1,4 +1,5 @@
-﻿using Android.Content.PM;
+﻿using System.Text.Json.Nodes;
+using Android.Content.PM;
 
 namespace Hinkelstein.Android.Filling;
 
@@ -25,6 +26,24 @@ internal static class KnownBrowsers
         ["org.mozilla.firefox_beta"] = ["A78B62A5165B4494B2FEAD9E76A280D22D937FEE6251AECE599446B2EA319B04"],
         ["org.mozilla.focus"] = ["6203A473BE36D64EE37F87FA500EDBC79EAB930610AB9B9FA4CA7D5C1F1B4FFC"],
     };
+
+    // The same list in the format of Android.
+    public static string List { get; } = new JsonObject
+    {
+        ["apps"] = new JsonArray([.. Certificates.Select(browser => new JsonObject
+        {
+            ["type"] = "android",
+            ["info"] = new JsonObject
+            {
+                ["package_name"] = browser.Key,
+                ["signatures"] = new JsonArray([.. browser.Value.Select(certificate => new JsonObject
+                {
+                    ["build"] = "release",
+                    ["cert_fingerprint_sha256"] = string.Join(':', certificate.Chunk(2).Select(pair => new string(pair))),
+                })]),
+            },
+        })]),
+    }.ToJsonString();
 
     public static bool Include(PackageManager packages, string package) =>
         Certificates.GetValueOrDefault(package, []).Any(certificate => AppCertificate.Is(packages, package, certificate));

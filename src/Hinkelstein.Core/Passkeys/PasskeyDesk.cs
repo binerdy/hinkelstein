@@ -14,7 +14,14 @@ public static class PasskeyDesk
     // What a website says about the new account, to be shown before the YubiKey. Null if the wish cannot be read.
     public static string? AccountIn(string options) => Read(options, PasskeysJson.Default.CreationWish)?.User?.Name;
 
-    public static async Task<PasskeyResult> CreateAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
+    // For an app, which has no address of its own that says anything.
+    public static string? SiteIn(PasskeyPage page, bool isNew, string options) =>
+        page.SiteFor(isNew ? Read(options, PasskeysJson.Default.CreationWish)?.Rp?.Id : Read(options, PasskeysJson.Default.SignInWish)?.RpId);
+
+    public static Task<PasskeyResult> AnswerAsync(PasskeyPage page, bool isNew, string options, OpenVault vault, IPasskeyQuestions questions) =>
+        isNew ? CreateAsync(page, options, vault, questions) : SignInAsync(page, options, vault, questions);
+
+    private static async Task<PasskeyResult> CreateAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
     {
         var wish = Read(options, PasskeysJson.Default.CreationWish);
         if (wish is not { Challenge: { } challenge, User: { Id: { } user, Name: { } userName } } || page.SiteFor(wish.Rp?.Id) is not { } site || !IsEncoded(challenge) || !IsEncoded(user))
@@ -53,7 +60,7 @@ public static class PasskeyDesk
         return new PasskeyResult(PasskeyProblem.None, answer);
     }
 
-    public static async Task<PasskeyResult> SignInAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
+    private static async Task<PasskeyResult> SignInAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
     {
         var wish = Read(options, PasskeysJson.Default.SignInWish);
         if (wish?.Challenge is not { } challenge || page.SiteFor(wish.RpId) is not { } site || !IsEncoded(challenge))

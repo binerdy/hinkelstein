@@ -31,8 +31,11 @@
 | Open with the YubiKey | FIDO2 `hmac-secret`, with PIN and touch | 256 bits |
 | Recovery code | random | 256 bits |
 | Fingerprints | SHA-256, SHA-512 | |
+| Passkeys | ES256 (P-256) | what every website understands |
 
 ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are the American standards for the time after quantum computers. The code comes from .NET and [Bouncy Castle](https://www.bouncycastle.org). We did not invent an algorithm.
+
+**Passkeys are not ready for quantum computers.** Websites decide which method they accept, and today that is ES256. Inside the vault, a passkey is as well protected as everything else.
 
 ## Why two methods at once?
 

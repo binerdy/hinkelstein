@@ -379,5 +379,7 @@
   "token.claims": "Behauptet ausserdem: {0}",
   "fill.impostor": "Vorsicht! Diese App nennt sich {0}, ist aber nicht die App, für die du ein Login gespeichert hast. Sie könnte gefälscht sein. Brich ab, ausser du weisst, warum.",
   "fill.for": "Login für {0}",
+  "passkey.new": "Neuer Passkey für {0}",
+  "passkey.entry": "Mit deinem YubiKey",
   "overview.damaged": "Beschädigte Datenbanken auf diesem Gerät: {0}. Importiere ein Backup, um sie zurückzuholen."
 }

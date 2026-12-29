@@ -63,7 +63,9 @@ internal sealed class AndroidPlatform : IPlatform
 
     public void ChooseForFilling()
     {
-        using var intent = new Intent(Settings.ActionRequestSetAutofillService, global::Android.Net.Uri.Parse($"package:{this.application.PackageName}"));
+        // Since Android 15, one page of the settings decides about logins and passkeys.
+        var page = OperatingSystem.IsAndroidVersionAtLeast(35) ? Settings.ActionCredentialProvider : Settings.ActionRequestSetAutofillService;
+        using var intent = new Intent(page, global::Android.Net.Uri.Parse($"package:{this.application.PackageName}"));
         this.foreground.Activity?.StartActivity(intent);
     }
 

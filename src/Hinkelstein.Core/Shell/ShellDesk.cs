@@ -48,9 +48,7 @@ public static class ShellDesk
             return ShellAnswer.Failed(ShellProblem.Unreadable);
         }
 
-        var result = request.IsNew
-            ? await PasskeyDesk.CreateAsync(page, request.Options, vault, questions).ConfigureAwait(false)
-            : await PasskeyDesk.SignInAsync(page, request.Options, vault, questions).ConfigureAwait(false);
+        var result = await PasskeyDesk.AnswerAsync(page, request.IsNew, request.Options, vault, questions).ConfigureAwait(false);
         return result.Problem switch
         {
             PasskeyProblem.None => ShellAnswer.Of(result.Answer),

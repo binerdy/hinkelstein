@@ -29,4 +29,4 @@ There is no readable export, on purpose. A file with all your passwords is exact
 
 Afterwards **delete the exported file and empty the recycle bin.** Your passwords are readable in it. The `.kdbx` file is encrypted, so it is less urgent.
 
-One-time codes (TOTP) and passkeys do not come along. Hinkelstein tells you which entries had one. Where a website offers it, register your YubiKey there directly. That is safer than a one-time code.
+Passkeys come along from Bitwarden. One-time codes (TOTP) do not, and neither do passkeys that a website would no longer accept. Hinkelstein tells you which entries had one. Where a website offers it, register your YubiKey there directly. That is safer than a one-time code.
