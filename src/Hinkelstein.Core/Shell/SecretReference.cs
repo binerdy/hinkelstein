@@ -51,7 +51,7 @@ internal static class SecretReference
 
     private static (string Path, string? Field) SplitField(string reference)
     {
-        var slash = reference.LastIndexOf('/');
+        var slash = reference.LastIndexOf('/', StringComparison.Ordinal);
         var isField = slash > 0 && reference.IndexOf('/', StringComparison.Ordinal) != slash && Fields.ContainsKey(reference[(slash + 1)..]);
         return isField ? (reference[..slash], reference[(slash + 1)..]) : (reference, null);
     }

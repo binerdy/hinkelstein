@@ -86,7 +86,7 @@ internal static class CsvImport
         var position = start + 1;
         while (position < text.Length)
         {
-            var quote = text.IndexOf('"', position);
+            var quote = text.IndexOf('"', position, StringComparison.Ordinal);
             quote = quote < 0 ? text.Length : quote;
             cell.Append(text, position, quote - position);
             position = quote + 2;

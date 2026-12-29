@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-ios</TargetFramework>
+    <TargetFramework>net11.0-ios</TargetFramework>
     <OutputType>Exe</OutputType>
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
     <ApplicationId>io.github.binerdy.hinkelstein</ApplicationId>
@@ -9,6 +9,8 @@
     <AppIcon>AppIcon</AppIcon>
     <CodesignEntitlements>Entitlements.plist</CodesignEntitlements>
     <ProvisioningType>automatic</ProvisioningType>
+    <!-- BouncyCastle looks up some algorithms by name; those we use are called directly. -->
+    <NoWarn>$(NoWarn);IL2104</NoWarn>
   </PropertyGroup>
 
   <!-- The simulator has no NFC and runs without a certificate from Apple. -->

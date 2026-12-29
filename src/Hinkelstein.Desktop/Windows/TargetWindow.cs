@@ -9,10 +9,11 @@ internal sealed class TargetWindow
     private const uint KeyboardType = 1;
     private const ushort TabKey = 9;
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(250);
-    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> Browsers =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "librewolf", "iexplore",
-    };
+    ];
 
     private readonly nint handle;
 

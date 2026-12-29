@@ -42,7 +42,7 @@ internal sealed class Arguments
     // Call last: whatever is left over by then is a mistake, unless it is a plain value.
     public IReadOnlyList<string> TakeRest()
     {
-        var unknown = this.own.Find(argument => argument.StartsWith('-'));
+        var unknown = this.own.Find(argument => argument.StartsWith('-', StringComparison.Ordinal));
         return unknown is null ? [.. this.own] : throw new UsageException($"hink does not know '{unknown}' here.");
     }
 }

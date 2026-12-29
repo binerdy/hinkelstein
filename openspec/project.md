@@ -5,7 +5,7 @@ Hinkelstein is a password manager without a server. Security comes first; if som
 it stays out (TOTP, fingerprint unlock, readable exports).
 
 ## Tech Stack
-- .NET 10, C# latest, nullable enabled; warnings as errors, StyleCop and Sonar, `BannedSymbols.txt`
+- .NET 11, C# latest, nullable enabled; warnings as errors, StyleCop and Sonar, `BannedSymbols.txt`
 - Avalonia for all platforms, CommunityToolkit.Mvvm
 - BouncyCastle for ML-KEM, ML-DSA, X25519 and Ed25519; .NET for everything else
 - xUnit v3 on Microsoft.Testing.Platform; Velopack for desktop releases

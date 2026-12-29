@@ -9,7 +9,7 @@ internal sealed partial class KeyChain : IDisposable
 {
     private const int TimeDigits = 19;
 
-    private readonly SortedDictionary<string, SecretBytes> keys = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, SecretBytes> keys = [with(StringComparer.Ordinal)];
 
     public string CurrentId => this.keys.Keys.Last();
 
