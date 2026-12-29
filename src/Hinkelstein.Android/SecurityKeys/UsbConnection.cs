@@ -1,4 +1,5 @@
 ﻿using Android.Hardware.Usb;
+using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 
 namespace Hinkelstein.Android.SecurityKeys;
@@ -41,7 +42,7 @@ internal sealed class UsbConnection : IKeyConnection
     {
         if (await this.connection.BulkTransferAsync(this.output, report.ToArray(), report.Length, WriteTimeout) != report.Length)
         {
-            throw new CtapException("The security key was taken away too early.");
+            throw new SecurityKeyException(SecurityKeyProblem.TakenAway);
         }
     }
 
@@ -59,6 +60,6 @@ internal sealed class UsbConnection : IKeyConnection
             }
         }
 
-        throw new CtapException("The security key was taken away too early.");
+        throw new SecurityKeyException(SecurityKeyProblem.TakenAway);
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Android.Nfc.Tech;
+using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 
 namespace Hinkelstein.Android.SecurityKeys;
@@ -9,26 +10,32 @@ internal sealed class NfcConnection : IKeyConnection
     private const int PatienceInMilliseconds = 10_000;
 
     private readonly IsoDep card;
-    private readonly Action stopReading;
     private readonly SmartCardTransport transport;
 
-    public NfcConnection(IsoDep card, Action stopReading)
+    public NfcConnection(IsoDep card)
     {
         this.card = card;
-        this.stopReading = stopReading;
         this.transport = new SmartCardTransport(command => Guard(() => card.Transceive(command.ToArray())!));
     }
 
     public ICtapTransport Transport => this.transport;
 
+    public static async Task<bool> TryConnectAsync(IsoDep card)
+    {
+        try
+        {
+            await ConnectAsync(card);
+            return true;
+        }
+        catch (SecurityKeyException)
+        {
+            return false;
+        }
+    }
+
     public async Task OpenAsync(CancellationToken cancellation)
     {
-        await Guard<byte[]>(() =>
-        {
-            this.card.Connect();
-            this.card.Timeout = PatienceInMilliseconds;
-            return [];
-        });
+        await ConnectAsync(this.card);
         await this.transport.SelectAsync();
     }
 
@@ -38,13 +45,22 @@ internal sealed class NfcConnection : IKeyConnection
         {
             this.card.Close();
         }
-        catch (Java.IO.IOException)
+        catch (Exception exception) when (exception is Java.IO.IOException or Java.Lang.SecurityException)
         {
             // The key has already been taken away.
         }
-
-        this.stopReading();
     }
+
+    private static Task ConnectAsync(IsoDep card) => Guard(() =>
+    {
+        if (!card.IsConnected)
+        {
+            card.Connect();
+        }
+
+        card.Timeout = PatienceInMilliseconds;
+        return true;
+    });
 
     private static Task<T> Guard<T>(Func<T> talk) => Task.Run(() =>
     {
@@ -54,7 +70,7 @@ internal sealed class NfcConnection : IKeyConnection
         }
         catch (Exception exception) when (exception is Java.IO.IOException or Java.Lang.SecurityException or Java.Lang.IllegalStateException)
         {
-            throw new CtapException("The security key was taken away too early.", exception);
+            throw new SecurityKeyException(SecurityKeyProblem.TakenAway);
         }
     });
 }

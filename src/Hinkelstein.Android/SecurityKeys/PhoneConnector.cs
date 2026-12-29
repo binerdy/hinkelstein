@@ -4,7 +4,7 @@ using Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 namespace Hinkelstein.Android.SecurityKeys;
 
 // Takes whichever comes first: a YubiKey held to the phone or one plugged into it.
-internal sealed class PhoneConnector(Foreground foreground) : ICtapConnector
+internal sealed class PhoneConnector(Foreground foreground, NfcReader nfc) : ICtapConnector
 {
     public async Task<T> WithKeyAsync<T>(Func<ICtapTransport, Task<T>> work, CancellationToken cancellation)
     {
@@ -13,23 +13,9 @@ internal sealed class PhoneConnector(Foreground foreground) : ICtapConnector
             throw new SecurityKeyException(SecurityKeyProblem.Cancelled);
         }
 
-        using var connection = await FindAsync(activity, cancellation);
+        using var connection = await this.FindAsync(activity, cancellation);
         await connection.OpenAsync(cancellation);
         return await work(connection.Transport);
-    }
-
-    private static async Task<IKeyConnection> FindAsync(Activity activity, CancellationToken cancellation)
-    {
-        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        Task<IKeyConnection>[] ways = [NfcReader.WaitAsync(activity, search.Token), UsbReader.WaitAsync(activity, search.Token)];
-        var first = await Task.WhenAny(ways);
-        await search.CancelAsync();
-        foreach (var unused in ways.Where(way => way != first))
-        {
-            await ReleaseAsync(unused);
-        }
-
-        return await first;
     }
 
     private static async Task ReleaseAsync(Task<IKeyConnection> unused)
@@ -39,5 +25,19 @@ internal sealed class PhoneConnector(Foreground foreground) : ICtapConnector
         {
             (await unused).Dispose();
         }
+    }
+
+    private async Task<IKeyConnection> FindAsync(Activity activity, CancellationToken cancellation)
+    {
+        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        Task<IKeyConnection>[] ways = [nfc.WaitAsync(search.Token), UsbReader.WaitAsync(activity, search.Token)];
+        var first = await Task.WhenAny(ways);
+        await search.CancelAsync();
+        foreach (var unused in ways.Where(way => way != first))
+        {
+            await ReleaseAsync(unused);
+        }
+
+        return await first;
     }
 }

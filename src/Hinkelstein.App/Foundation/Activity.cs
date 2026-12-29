@@ -80,6 +80,7 @@ public sealed partial class Activity(string touchText) : ObservableObject
     private static string? Explain(Exception exception) => exception switch
     {
         SecurityKeyException { Problem: SecurityKeyProblem.Cancelled } or OperationCanceledException => string.Empty,
+        SecurityKeyException { Problem: SecurityKeyProblem.Failed } failed => Texts.Format("key.problem.Failed", failed.Message),
         SecurityKeyException problem => Texts.Get($"key.problem.{problem.Problem}"),
         WrongRecoveryCodeException => Texts.Get("problem.recoveryCode"),
         LinkRefusedException => Texts.Get("problem.link"),

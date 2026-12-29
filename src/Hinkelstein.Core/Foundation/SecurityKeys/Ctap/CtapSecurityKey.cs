@@ -80,7 +80,9 @@ public sealed class CtapSecurityKey(ICtapConnector connector, IPinPrompt prompt)
             }
             catch (CtapException exception)
             {
-                throw new SecurityKeyException(ProblemOf(exception.Status));
+                throw ProblemOf(exception.Status) is var problem and not SecurityKeyProblem.Failed
+                    ? new SecurityKeyException(problem)
+                    : new SecurityKeyException(exception.Message, exception);
             }
         }
     }

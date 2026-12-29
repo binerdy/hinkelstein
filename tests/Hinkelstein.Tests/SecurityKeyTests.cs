@@ -69,11 +69,18 @@ public sealed class SecurityKeyTests
         var message = RandomNumberGenerator.GetBytes(500);
         var received = new List<byte>();
         var pending = new Queue<byte>();
+        byte[]? header = null;
         var transport = new SmartCardTransport(command =>
         {
             var bytes = command.ToArray();
             if (bytes[1] == 0x10)
             {
+                header ??= bytes[1..4];
+                if (!header.AsSpan().SequenceEqual(bytes.AsSpan(1, 3)))
+                {
+                    return Task.FromResult<byte[]>([0x6A, 0x86]);
+                }
+
                 received.AddRange(bytes.AsSpan(5, bytes[4]));
                 if (bytes[0] == 0x90)
                 {
@@ -91,6 +98,18 @@ public sealed class SecurityKeyTests
         });
 
         Assert.Equal(message, await transport.ExchangeAsync(message, default));
+    }
+
+    [Fact]
+    public async Task A_refusal_over_NFC_tells_the_reason()
+    {
+        var transport = new SmartCardTransport(_ => Task.FromResult<byte[]>([0x6A, 0x86]));
+        var key = new CtapSecurityKey(new FixedConnector(transport), new ScriptedPrompt("1234"));
+
+        var refusal = await Assert.ThrowsAsync<SecurityKeyException>(() => key.DeriveSecretAsync([new byte[48]], Salt, default));
+
+        Assert.Equal(SecurityKeyProblem.Failed, refusal.Problem);
+        Assert.Contains("0x6A86", refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -125,6 +144,11 @@ public sealed class SecurityKeyTests
             this.AttemptsShown.Add(attemptsLeft);
             return Task.FromResult(this.remaining.TryDequeue(out var pin) ? pin : null);
         }
+    }
+
+    private sealed class FixedConnector(ICtapTransport transport) : ICtapConnector
+    {
+        public Task<T> WithKeyAsync<T>(Func<ICtapTransport, Task<T>> work, CancellationToken cancellation) => work(transport);
     }
 
     private sealed class EchoingUsbDevice
