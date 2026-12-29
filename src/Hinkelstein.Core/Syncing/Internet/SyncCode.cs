@@ -1,4 +1,6 @@
-﻿namespace Hinkelstein.Core.Syncing.Internet;
+﻿using Hinkelstein.Core.Foundation.Tunnels;
+
+namespace Hinkelstein.Core.Syncing.Internet;
 
 // Where a linked device can be reached right now. No secret: only linked devices get an answer there.
 public sealed record SyncCode(IReadOnlyList<string> Addresses, int Port, string Device, string Tunnel)

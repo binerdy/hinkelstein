@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Hinkelstein.Core.Syncing.Internet;
+namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // Runs cloudflared, which gives one port of this computer a public address for as long as it runs.
 public sealed partial class QuickTunnel : IDisposable

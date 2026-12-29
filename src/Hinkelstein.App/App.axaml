@@ -39,6 +39,7 @@
     <DataTemplate DataType="entries:EntryEditorPage"><entries:EntryEditorView /></DataTemplate>
     <DataTemplate DataType="devices:DevicesPage"><devices:DevicesView /></DataTemplate>
     <DataTemplate DataType="devices:DeviceDatabasesPage"><devices:DeviceDatabasesView /></DataTemplate>
+    <DataTemplate DataType="devices:LinkPage"><devices:LinkView /></DataTemplate>
     <DataTemplate DataType="devices:SyncPage"><devices:SyncView /></DataTemplate>
     <DataTemplate DataType="keys:SecurityKeysPage"><keys:SecurityKeysView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsPage"><settings:SettingsView /></DataTemplate>

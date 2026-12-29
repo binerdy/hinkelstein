@@ -51,6 +51,7 @@ public sealed partial class WelcomePage(Workspace workspace) : Page
             joined = await LinkScan.JoinAsync(code, workspace.Place, this.DeviceName, new LinkQuestions(workspace), cancellation)))
         {
             workspace.Use(joined!);
+            _ = FirstSync.RunAsync(workspace.Sync, code);
             workspace.Navigator.Start(new LockedPage(workspace));
         }
     }

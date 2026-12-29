@@ -2,6 +2,9 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Cryptography;
+using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Syncing;
 using Hinkelstein.Core.Syncing.Internet;
@@ -35,6 +38,69 @@ public sealed class InternetSyncTests
         phone.Open.Refresh();
         Assert.Equal(["From the laptop", "From the phone"], laptop.Open.Databases.All[0].Entries.Select(entry => entry.Title).Order());
         Assert.Equal(["From the laptop", "From the phone"], phone.Open.Databases.All[0].Entries.Select(entry => entry.Title).Order());
+    }
+
+    [Fact]
+    public async Task A_new_device_is_linked_and_gets_its_databases_inside_a_web_connection()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        laptop.Open.Databases.Create("Village").Add(new EntryDraft { Title = "From the laptop" });
+        await using var here = new SyncHub(laptop.Vault, "1");
+        using var offer = new LinkOffer(laptop.Open, here);
+        using var phone = TestPerson.WithoutVault(laptop.YubiKey);
+        var door = new Uri($"ws://127.0.0.1:{offer.DoorPort}/sync", UriKind.Absolute);
+        using var way = new WebWay(door);
+        await using (var stranger = await WebSocketDoor.KnockAsync(door, default))
+        {
+            await stranger.WriteAsync(RandomNumberGenerator.GetBytes(4096));
+        }
+
+        var accepting = offer.AcceptAsync(new Network.Agreeing(), default);
+        phone.Vault = await LinkScan.JoinAsync((LinkCode.Parse(offer.Code)! with { Addresses = ["127.0.0.1"], Port = way.Port }).Print(), phone.Place, "Phone", new Network.Agreeing(), default);
+        Assert.Equal("Phone", (await accepting).Name);
+        await using var there = new SyncHub(phone.Vault, "1");
+        await using (var stream = await WebSocketDoor.KnockAsync(door, default))
+        {
+            await there.SyncWithAsync(laptop.Vault.DeviceId, stream, null, default);
+        }
+
+        phone.Open = await phone.UnlockWith(phone.YubiKey);
+        Assert.Equal("From the laptop", phone.Open.Databases.All.Single().Entries.Single().Title);
+    }
+
+    [Fact]
+    public async Task A_link_code_works_once_and_a_device_out_of_reach_is_told_so()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var offer = new LinkOffer(laptop.Open);
+        using var phone = TestPerson.WithoutVault(laptop.YubiKey);
+        using var tablet = TestPerson.WithoutVault(laptop.YubiKey);
+        using (var visitor = new TcpClient())
+        {
+            await visitor.ConnectAsync(IPAddress.Loopback, LinkCode.Parse(offer.Code)!.Port);
+        }
+
+        var accepting = offer.AcceptAsync(new Network.Agreeing(), default);
+        phone.Vault = await LinkScan.JoinAsync(offer.Code, phone.Place, "Phone", new Network.Agreeing(), default);
+        await accepting;
+
+        await Assert.ThrowsAsync<TimeoutException>(() => LinkScan.JoinAsync(offer.Code, tablet.Place, "Tablet", new Network.Agreeing(), default));
+    }
+
+    [Fact]
+    public void A_link_code_names_the_tunnel_as_one_more_address()
+    {
+        using var secret = SecretBytes.Random(32);
+        var code = new LinkCode(["192.168.1.2", "10.0.0.7"], 47000, "ABC", secret, "wild-boar.trycloudflare.com");
+
+        var read = LinkCode.Parse(code.Print())!;
+
+        Assert.Equal(code.Addresses, read.Addresses);
+        Assert.Equal("WILD-BOAR.TRYCLOUDFLARE.COM", read.Tunnel);
+        Assert.Equal(5, code.Print().Split('/').Length);
+        Assert.Empty(LinkCode.Parse((code with { Tunnel = string.Empty }).Print())!.Tunnel);
+        Assert.Matches("^[0-9A-Z./+:-]+$", code.Print());
+        Assert.Equal(read.Tunnel, LinkScan.WayTo(code.Print()).Tunnel);
     }
 
     [Theory]
@@ -159,6 +225,29 @@ public sealed class InternetSyncTests
         phone.Open.Refresh();
         Assert.Equal("From the laptop", Assert.Single(phone.Open.Databases.All[0].Entries).Title);
         Assert.False((await visit.SyncAsync(default)).HasNews);
+    }
+
+    // Stands in for Cloudflare: whatever arrives here goes on inside a web connection.
+    private sealed class WebWay : IDisposable
+    {
+        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+
+        public WebWay(Uri door)
+        {
+            this.listener.Start();
+            _ = this.PassOnAsync(door);
+        }
+
+        public int Port => ((IPEndPoint)this.listener.LocalEndpoint).Port;
+
+        public void Dispose() => this.listener.Dispose();
+
+        private async Task PassOnAsync(Uri door)
+        {
+            using var client = await this.listener.AcceptTcpClientAsync();
+            await using var web = await WebSocketDoor.KnockAsync(door, default);
+            await Task.WhenAny(client.GetStream().CopyToAsync(web), web.CopyToAsync(client.GetStream()));
+        }
     }
 
     private sealed class Download(byte[] content) : HttpMessageHandler

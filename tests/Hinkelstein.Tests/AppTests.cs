@@ -18,9 +18,9 @@ using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
 using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Syncing;
-using Hinkelstein.Core.Syncing.Internet;
 using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
 
@@ -173,6 +173,44 @@ public sealed class AppTests : IDisposable
         Assert.False(shown.Conflicts.IsAny);
         Assert.Equal("basalt", laptop.Open.Databases.All[0].Entries.Single().Password);
         Assert.Equal("basalt", phone.Open.Databases.All[0].Entries.Single().Password);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_new_device_is_linked_by_the_code_on_the_page(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        var laptopPlatform = new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey);
+        await using var laptop = await CreateVaultAsync(laptopPlatform);
+        var phonePlatform = new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey);
+        await using var phone = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        phone.Start();
+        var devices = new DevicesPage(laptop);
+        laptop.Navigator.Start(devices);
+
+        var showing = devices.ShowCodeCommand.ExecuteAsync(null);
+        var page = Assert.IsType<LinkPage>(laptop.Navigator.Current);
+        ShowOnBothScreens(language, "19-link", laptop, laptop);
+        laptopPlatform.LeaveApp();
+        Assert.True(laptop.IsOpen);
+        Assert.Equal(TimeSpan.FromMinutes(1), laptop.Patience);
+        laptop.NoteActivity();
+        phonePlatform.CodeInSight = page.Code;
+        var joining = Assert.IsType<WelcomePage>(phone.Navigator.Current).JoinCommand.ExecuteAsync(null);
+        (await QuestionAsync(laptop)).Yes();
+        (await QuestionAsync(phone)).Yes();
+        await showing;
+        await joining;
+
+        Assert.IsType<LockedPage>(phone.Navigator.Current);
+        Assert.True(page.State is LinkState.Linked or LinkState.Same);
+        Assert.False(page.HasCode);
+        Assert.Single(laptop.Open.Devices.Mine);
+        ShowOnBothScreens(language, "20-linked", laptop, laptop);
+        laptopPlatform.LeaveApp();
+        Assert.False(laptop.IsOpen);
     });
 
     [Fact]

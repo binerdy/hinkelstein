@@ -1,6 +1,6 @@
 ﻿using System.Text.Json;
 
-namespace Hinkelstein.Core.Syncing.Internet;
+namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // A new tunnel gets a new name, which the world learns a few seconds later, on bad days at Cloudflare only after minutes.
 internal static class TunnelName

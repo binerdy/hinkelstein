@@ -43,34 +43,11 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
     }
 
     [RelayCommand]
-    private async Task ShowCodeAsync()
+    private Task ShowCodeAsync()
     {
-        using var offer = new LinkOffer(workspace.Open);
-        using var closing = new CancellationTokenSource();
-        var question = new Question
-        {
-            Title = Texts.Get("link.show"),
-            Message = Texts.Get("link.showHelp"),
-            QrCode = offer.Code,
-            Accept = Texts.Get("link.copy"),
-            Refuse = Texts.Get("cancel"),
-        };
-        await workspace.Activity.RunAsync("busy.link", async cancellation =>
-        {
-            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            var linking = offer.AcceptAsync(new LinkQuestions(workspace), stop.Token);
-            _ = this.WatchCodeAsync(question, offer.Code, stop, closing.Token);
-            try
-            {
-                var device = await linking;
-                workspace.Change(vault => vault.Refresh());
-                workspace.Activity.Tell(Texts.Format("link.done", device.Name));
-            }
-            finally
-            {
-                await closing.CancelAsync();
-            }
-        });
+        var page = new LinkPage(workspace);
+        workspace.Navigator.Go(page);
+        return page.ShowCodeAsync();
     }
 
     [RelayCommand]
@@ -86,6 +63,7 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
             var device = await LinkScan.LinkAsync(code, workspace.Open, new LinkQuestions(workspace), cancellation);
             workspace.Change(vault => vault.Refresh());
             workspace.Activity.Tell(Texts.Format("link.done", device.Name));
+            _ = FirstSync.RunAsync(workspace.Sync, code);
         });
     }
 
@@ -112,26 +90,6 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
             IsDestructive = true,
         },
         confirmation => workspace.Open.Devices.Remove(row.Device.Id, confirmation));
-
-    // The dialog stays open until the other device answers; copying the code must not close it.
-    private async Task WatchCodeAsync(Question question, string code, CancellationTokenSource stop, CancellationToken closing)
-    {
-        while (!closing.IsCancellationRequested)
-        {
-            if (!await workspace.Dialogs.AskAsync(question, closing))
-            {
-                break;
-            }
-
-            await workspace.Clipboard.CopyAsync(code);
-            question = question.Again();
-        }
-
-        if (!closing.IsCancellationRequested)
-        {
-            await stop.CancelAsync();
-        }
-    }
 
     private DeviceRow Describe(LinkedDevice device, bool isThisDevice)
     {
