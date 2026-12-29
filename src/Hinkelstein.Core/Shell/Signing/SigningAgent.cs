@@ -19,7 +19,7 @@ public sealed class SigningAgent(ISigningApproval approval, string name = Signin
     private readonly CancellationTokenSource stop = new();
     private Task running = Task.CompletedTask;
 
-    public void Start() => this.running = this.AcceptAsync();
+    public void Start() => this.running = ShellPipe.ServeAsync(name, this.AcceptAsync, this.stop.Token);
 
     public async ValueTask DisposeAsync()
     {
@@ -34,23 +34,15 @@ public sealed class SigningAgent(ISigningApproval approval, string name = Signin
     private static Task WriteAsync<T>(NamedPipeServerStream pipe, T message, JsonTypeInfo<T> type, CancellationToken cancellation) =>
         ShellPipe.WriteAsync(pipe, JsonSerializer.SerializeToUtf8Bytes(message, type), cancellation);
 
-    private async Task AcceptAsync()
+    private async Task AcceptAsync(NamedPipeServerStream pipe)
     {
-        while (!this.stop.IsCancellationRequested)
+        try
         {
-            var pipe = ShellPipe.Listen(name);
-            await using (pipe.ConfigureAwait(false))
-            {
-                try
-                {
-                    await pipe.WaitForConnectionAsync(this.stop.Token).ConfigureAwait(false);
-                    await this.TalkAsync(pipe).ConfigureAwait(false);
-                }
-                catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or OperationCanceledException)
-                {
-                    // The program ended, spoke nonsense, took too long or the app is closing.
-                }
-            }
+            await this.TalkAsync(pipe).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or OperationCanceledException)
+        {
+            // The program ended, spoke nonsense, took too long or the app is closing.
         }
     }
 

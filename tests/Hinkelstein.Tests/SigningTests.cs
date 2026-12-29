@@ -125,6 +125,16 @@ public sealed class SigningTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_may_ask_again_right_after_a_refusal()
+    {
+        await using var agent = this.StartAgent(out var approval);
+        using var program = new SigningProgram();
+        approval.Opens = false;
+
+        Assert.All(Enumerable.Range(0, 200), _ => Assert.Equal(ReturnValue.FunctionCanceled, program.LogIn()));
+    }
+
+    [Fact]
     public async Task One_touch_does_not_last_forever()
     {
         this.AddKey(KeyPairKind.P256, "release");

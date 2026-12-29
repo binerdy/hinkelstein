@@ -31,23 +31,27 @@ public sealed class ShellHub : IAsyncDisposable
     private async Task AcceptAsync()
     {
         var conversations = new List<Task>();
+        var next = ShellPipe.Listen(this.name);
         while (!this.stop.IsCancellationRequested)
         {
-            var pipe = ShellPipe.Listen(this.name);
+            var pipe = next;
             try
             {
                 await pipe.WaitForConnectionAsync(this.stop.Token).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is OperationCanceledException or IOException)
             {
+                next = ShellPipe.Listen(this.name);
                 await pipe.DisposeAsync().ConfigureAwait(false);
                 continue;
             }
 
+            next = ShellPipe.Listen(this.name);
             conversations.RemoveAll(conversation => conversation.IsCompleted);
             conversations.Add(this.TalkAsync(pipe));
         }
 
+        await next.DisposeAsync().ConfigureAwait(false);
         await Task.WhenAll(conversations).ConfigureAwait(false);
     }
 
