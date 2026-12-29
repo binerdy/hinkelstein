@@ -55,7 +55,7 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="frame:Section">
-                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                <StackPanel Spacing="2" Margin="-8,0" HorizontalAlignment="Center">
                   <Path Classes="icon soft" Data="{Binding Icon, Converter={x:Static frame:IconConverter.Instance}}" HorizontalAlignment="Center" />
                   <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="NoWrap" />
                 </StackPanel>
