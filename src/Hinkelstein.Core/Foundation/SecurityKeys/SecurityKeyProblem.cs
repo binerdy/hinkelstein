@@ -3,6 +3,7 @@
 public enum SecurityKeyProblem
 {
     Failed,
+    TakenAway,
     Cancelled,
     AlreadyEnrolled,
     NotEnrolled,

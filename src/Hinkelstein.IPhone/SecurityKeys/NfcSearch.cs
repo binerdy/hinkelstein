@@ -1,6 +1,5 @@
 ﻿using CoreNFC;
 using Hinkelstein.Core.Foundation.SecurityKeys;
-using Hinkelstein.Core.Foundation.SecurityKeys.Ctap;
 
 namespace Hinkelstein.IPhone.SecurityKeys;
 
@@ -26,7 +25,7 @@ internal sealed class NfcSearch : NFCTagReaderSessionDelegate
             }
             else
             {
-                answered.TrySetException(new CtapException("The security key was taken away too early."));
+                answered.TrySetException(new SecurityKeyException(SecurityKeyProblem.TakenAway));
             }
         });
         return answered.Task;
