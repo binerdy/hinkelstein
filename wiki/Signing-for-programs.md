@@ -12,6 +12,8 @@ The standard behind it is called PKCS#11. Tried with Java (`keytool`, `jarsigner
 
 Only keys **with a certificate** can be used this way. Your SSH keys stay out of reach.
 
+**A certificate ends one day.** Its entry says when, and from 30 days before that the overview warns you. This holds for every certificate in Hinkelstein, but not for one inside an attached file.
+
 > Imported a key? Keep a backup of your vault before you delete the old file.
 
 ## What happens when a program asks

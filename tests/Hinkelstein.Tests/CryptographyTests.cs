@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using Hinkelstein.Core.Foundation.Cryptography;
+using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.Tests;
 
@@ -82,5 +83,23 @@ public sealed class CryptographyTests
         var bytes = RandomNumberGenerator.GetBytes(33);
         var text = Fingerprint.Group(Fingerprint.Encode(bytes));
         Assert.Equal(bytes, Fingerprint.Decode(text.Replace('0', 'o').Replace('1', 'l'), bytes.Length));
+    }
+
+    [Fact]
+    public void The_end_of_a_certificate_is_found_and_anything_else_is_left_alone()
+    {
+        var now = new DateTimeOffset(2026, 12, 29, 0, 0, 0, TimeSpan.Zero);
+        var certificate = KeyPair.CreateCertificate(KeyPair.Create(KeyPairKind.P256).PrivateKey, "web", now);
+        var bare = string.Concat(certificate.Split('\n').Where(line => !line.StartsWith("-----", StringComparison.Ordinal)));
+
+        Assert.Equal(now.AddYears(50), KeyPair.ExpiryOf(certificate));
+        Assert.Equal(now.AddYears(50), KeyPair.ExpiryOf(bare));
+        Assert.All(
+            [string.Empty, "granite", "MIIB", "MAA=", "MAMCAQE=", "-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\nMAMCAQE=\n-----END CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n!!!\n-----END CERTIFICATE-----", bare[..200], bare[4..]],
+            text => Assert.Null(KeyPair.ExpiryOf(text)));
+        for (var length = 0; length < bare.Length; length += 4)
+        {
+            Assert.Null(KeyPair.ExpiryOf(bare[..length]));
+        }
     }
 }

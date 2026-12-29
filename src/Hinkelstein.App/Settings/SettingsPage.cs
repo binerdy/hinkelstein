@@ -46,6 +46,10 @@ public sealed partial class SettingsPage : Page
 
     public bool HasBackupFolder => this.workspace.Settings.Current.BackupFolder is not null;
 
+    public string TransferFolder => this.workspace.Settings.Current.TransferFolderName ?? Texts.Get("backup.none");
+
+    public bool HasTransferFolder => this.workspace.Settings.Current.TransferFolder is not null;
+
     [ObservableProperty]
     public partial string LastBackup { get; private set; } = string.Empty;
 
@@ -107,6 +111,18 @@ public sealed partial class SettingsPage : Page
     private Task BackUpNowAsync() => this.workspace.Activity.RunAsync("busy.backup", this.BackUpAsync);
 
     [RelayCommand]
+    private Task ChooseTransferFolderAsync() => this.workspace.Activity.RunAsync("busy.open", async _ =>
+    {
+        if (await this.workspace.Files.ChooseFolderAsync(Texts.Get("transfer.title")) is var (bookmark, name))
+        {
+            this.UseTransferFolder(bookmark, name);
+        }
+    });
+
+    [RelayCommand]
+    private void ForgetTransferFolder() => this.UseTransferFolder(null, null);
+
+    [RelayCommand]
     private Task UpdateAsync() => this.workspace.Updates.InstallAsync();
 
     partial void OnThemeChanged(Option value) => this.Save(settings => settings with { Theme = (AppTheme)value.Value! });
@@ -131,10 +147,16 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private void UseTransferFolder(string? bookmark, string? name)
+    {
+        this.workspace.Settings.Change(settings => settings with { TransferFolder = bookmark, TransferFolderName = name });
+        this.OnPropertyChanged(nameof(this.TransferFolder));
+        this.OnPropertyChanged(nameof(this.HasTransferFolder));
+    }
+
     private async Task BackUpAsync(CancellationToken cancellation)
     {
-        var keeper = await this.workspace.OpenBackupsAsync() ?? throw new IOException(this.BackupFolder);
-        await keeper.BackUpAsync(cancellation);
+        await this.workspace.BackUpAsync(keeper => keeper.BackUpAsync(cancellation));
         this.workspace.Activity.Tell(Texts.Get("backup.done"));
         await this.ShowLastBackupAsync();
     }

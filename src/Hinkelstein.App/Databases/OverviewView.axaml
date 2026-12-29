@@ -8,10 +8,11 @@
   x:DataType="databases:OverviewPage">
   <ScrollViewer>
     <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
         <TextBox Text="{Binding Search}" PlaceholderText="{f:Text search}" />
         <Button Classes="round" Command="{Binding ImportCommand}" Grid.Column="1" ToolTip.Tip="{f:Text overview.import}" AutomationProperties.Name="{f:Text overview.import}"><Path Classes="icon soft" Data="{StaticResource IconImport}" /></Button>
-        <Button Classes="round" Command="{Binding AddCommand}" Grid.Column="2" ToolTip.Tip="{f:Text overview.add}" AutomationProperties.Name="{f:Text overview.add}"><Path Classes="icon accent" Data="{StaticResource IconAdd}" /></Button>
+        <Button Classes="round" Command="{Binding ExportCommand}" Grid.Column="2" ToolTip.Tip="{f:Text overview.export}" AutomationProperties.Name="{f:Text overview.export}"><Path Classes="icon soft" Data="{StaticResource IconExport}" /></Button>
+        <Button Classes="round" Command="{Binding AddCommand}" Grid.Column="3" ToolTip.Tip="{f:Text overview.add}" AutomationProperties.Name="{f:Text overview.add}"><Path Classes="icon accent" Data="{StaticResource IconAdd}" /></Button>
       </Grid>
       <Border Classes="warning" IsVisible="{Binding HasDamage}">
         <TextBlock Text="{Binding Damage}" />
@@ -27,6 +28,18 @@
           <TextBlock Text="{f:Text keys.tooFew}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="danger" Command="{Binding OpenKeysCommand}" Content="{f:Text keys.addShort}" />
         </Grid>
+      </Border>
+      <Border Classes="warning" IsVisible="{Binding HasBackupReminder}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{Binding BackupReminder}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="danger" Command="{Binding OpenSettingsCommand}" Content="{f:Text settings.title}" />
+        </Grid>
+      </Border>
+      <Border Classes="warning" IsVisible="{Binding !Expiring.IsEmpty}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{f:Text certificate.attention}" />
+          <entries:EntryListView DataContext="{Binding Expiring}" />
+        </StackPanel>
       </Border>
       <Panel IsVisible="{Binding IsSearching}">
         <entries:EntryListView DataContext="{Binding Results}" />

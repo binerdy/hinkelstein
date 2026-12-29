@@ -9,6 +9,9 @@
   <ScrollViewer>
     <StackPanel MaxWidth="720" Margin="20,4,20,24" Spacing="12">
       <entries:ConflictListView DataContext="{Binding Conflicts}" />
+      <Border Classes="warning" IsVisible="{Binding HasWarning}">
+        <TextBlock Text="{Binding Warning}" />
+      </Border>
 
       <Border Classes="card" Padding="16,8">
         <StackPanel>

@@ -10,9 +10,13 @@ public sealed class Files(Func<IStorageProvider?> storage)
     // Choosing a file leaves the app for a moment, which must not lock the vault.
     public bool IsPicking { get; private set; }
 
-    public async Task<PickedFile?> OpenAsync(string title)
+    public async Task<PickedFile?> OpenAsync(string title, string? folder = null)
     {
-        var picked = await this.PickAsync(async provider => await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title }));
+        var picked = await this.PickAsync(async provider =>
+        {
+            using var start = await FindFolderAsync(provider, folder);
+            return await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, SuggestedStartLocation = start });
+        });
         if (picked is not [var file])
         {
             return null;
@@ -36,9 +40,13 @@ public sealed class Files(Func<IStorageProvider?> storage)
         }
     }
 
-    public async Task<bool> SaveAsync(string title, string name, Func<Stream, Task> write)
+    public async Task<bool> SaveAsync(string title, string name, Func<Stream, Task> write, string? folder = null)
     {
-        var file = await this.PickAsync(provider => provider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = name }));
+        var file = await this.PickAsync(async provider =>
+        {
+            using var start = await FindFolderAsync(provider, folder);
+            return await provider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = name, SuggestedStartLocation = start });
+        });
         if (file is null)
         {
             return false;
@@ -68,6 +76,9 @@ public sealed class Files(Func<IStorageProvider?> storage)
 
     public async Task<IBackupFolder?> OpenFolderAsync(string bookmark) =>
         storage() is { } provider && await provider.OpenFolderBookmarkAsync(bookmark) is { } folder ? new ChosenFolder(folder) : null;
+
+    private static async Task<IStorageFolder?> FindFolderAsync(IStorageProvider provider, string? bookmark) =>
+        bookmark is null ? null : await provider.OpenFolderBookmarkAsync(bookmark);
 
     private async Task<T?> PickAsync<T>(Func<IStorageProvider, Task<T?>> pick)
         where T : class

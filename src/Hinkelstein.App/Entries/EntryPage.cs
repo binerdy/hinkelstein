@@ -24,6 +24,12 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
     [ObservableProperty]
     public partial IReadOnlyList<HistoryLine> History { get; private set; } = [];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarning))]
+    public partial string Warning { get; private set; } = string.Empty;
+
+    public bool HasWarning => this.Warning.Length > 0;
+
     public ConflictList Conflicts { get; } = new(workspace);
 
     public bool IsUseOnly => this.Entry?.UseOnly == true;
@@ -42,6 +48,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
         }
 
         this.Fields = [.. this.DescribeFields(entry)];
+        this.Warning = CertificateExpiry.Warn(entry);
         this.Attachments = database.AttachmentsOf(id);
         this.Conflicts.Show(database, entry);
         this.ShowHistory();
@@ -106,6 +113,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
             ("publicKey", entry.PublicKey, false),
             ("privateKey", entry.PrivateKey, true),
             ("certificate", entry.Certificate, false),
+            ("validUntil", KeyPair.ExpiryOf(entry.Certificate) is { } expiry ? Texts.Date(expiry) : string.Empty, false),
             ("notes", entry.Notes, entry.Kind == EntryKind.Note),
         ];
         return fields

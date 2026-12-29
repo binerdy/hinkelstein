@@ -15,6 +15,7 @@
   <StreamGeometry x:Key="IconDelete">M5,7 H19 M9,7 V5 H15 V7 M7,7 L8,20 H16 L17,7</StreamGeometry>
   <StreamGeometry x:Key="IconRefresh">M19,12 A7,7 0 1 1 16.5,6.6 M17,3 V7 H13</StreamGeometry>
   <StreamGeometry x:Key="IconImport">M12,4 V14 M8,10.5 L12,14.5 L16,10.5 M5,19 H19</StreamGeometry>
+  <StreamGeometry x:Key="IconExport">M12,14 V4 M8,7.5 L12,3.5 L16,7.5 M5,19 H19</StreamGeometry>
   <StreamGeometry x:Key="IconSearch">M11,4.5 A6.5,6.5 0 1 1 11,17.5 A6.5,6.5 0 1 1 11,4.5 Z M16,16 L20,20</StreamGeometry>
   <StreamGeometry x:Key="IconWarning">M12,4 L21,19.5 H3 Z M12,10 V14 M12,16.6 V16.7</StreamGeometry>
   <StreamGeometry x:Key="IconFile">M6,4 H14 L18,8 V20 H6 Z M14,4 V8 H18</StreamGeometry>

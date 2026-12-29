@@ -26,7 +26,7 @@
                 <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding HasConflict}" />
+                <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding NeedsAttention}" />
                 <TextBlock Classes="soft when" Text="{Binding LastUsed}" VerticalAlignment="Center" />
               </StackPanel>
             </Grid>

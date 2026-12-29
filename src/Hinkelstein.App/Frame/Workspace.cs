@@ -72,7 +72,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public bool IsOpen => this.Door?.Open is not null;
 
-    public string LastBackupProblem { get; private set; } = string.Empty;
+    public bool IsBackupFailing { get; private set; }
 
     internal ISecurityKey SecurityKey { get; }
 
@@ -215,14 +215,26 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
         try
         {
-            var keeper = await this.OpenBackupsAsync() ?? throw new IOException(this.Settings.Current.BackupFolderName);
-            await keeper.BackUpIfDueAsync(CancellationToken.None);
-            this.LastBackupProblem = string.Empty;
+            await this.BackUpAsync(keeper => keeper.BackUpIfDueAsync(CancellationToken.None));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BackupDamagedException)
         {
-            this.LastBackupProblem = Texts.Get("backup.failed");
-            this.Activity.Warn(this.LastBackupProblem);
+            this.Activity.Warn(Texts.Get("backup.failed"));
+        }
+    }
+
+    public async Task BackUpAsync(Func<BackupKeeper, Task> backUp)
+    {
+        var isDone = false;
+        try
+        {
+            await backUp(await this.OpenBackupsAsync() ?? throw new IOException(this.Settings.Current.BackupFolderName));
+            this.Settings.Change(settings => settings with { BackedUpAt = TimeProvider.System.GetUtcNow() });
+            isDone = true;
+        }
+        finally
+        {
+            this.NoteBackup(isFailing: !isDone);
         }
     }
 
@@ -293,6 +305,16 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         }
 
         this.Navigator.Current?.NotePresence();
+    }
+
+    private void NoteBackup(bool isFailing)
+    {
+        var isNews = this.IsBackupFailing != isFailing;
+        this.IsBackupFailing = isFailing;
+        if (isNews && this.IsOpen)
+        {
+            this.Navigator.Current?.Refresh();
+        }
     }
 
     private void DoChores()

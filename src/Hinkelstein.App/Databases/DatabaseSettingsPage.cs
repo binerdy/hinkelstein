@@ -4,7 +4,6 @@ using Hinkelstein.App.Devices;
 using Hinkelstein.App.Entries;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
-using Hinkelstein.Core.Backups;
 using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.App.Databases;
@@ -117,18 +116,7 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
         confirmation => this.Database!.EmptyRecycleBin(confirmation));
 
     [RelayCommand]
-    private Task ExportAsync() => workspace.ConfirmAsync(
-        new Question { Title = Texts.Get("export.title"), Message = Texts.Get("export.help"), Accept = Texts.Get("export.do") },
-        async (confirmation, cancellation) =>
-        {
-            var name = $"{string.Join('_', this.Name.Split(Path.GetInvalidFileNameChars()))}-{TimeProvider.System.GetUtcNow().ToLocalTime():yyyy-MM-dd}.hinkelstein";
-            var content = new MemoryStream();
-            await Exporter.ExportAsync(workspace.Open, [id], content, confirmation, cancellation);
-            if (await workspace.Files.SaveAsync(Texts.Get("export.title"), name, target => target.WriteAsync(content.ToArray(), cancellation).AsTask()))
-            {
-                workspace.Activity.Tell(Texts.Get("export.done"));
-            }
-        });
+    private void Export() => workspace.Navigator.Go(new ExportPage(workspace, [id]));
 
     [RelayCommand]
     private async Task RemoveFromDeviceAsync()

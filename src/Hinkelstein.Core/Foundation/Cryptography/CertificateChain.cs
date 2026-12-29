@@ -11,14 +11,17 @@ namespace Hinkelstein.Core.Foundation.Cryptography;
 // The certificate of a key, followed by those that vouch for it.
 internal sealed class CertificateChain(IReadOnlyList<X509Certificate> certificates)
 {
-    public static CertificateChain Read(string pem)
+    public DateTimeOffset ExpiresAt => new(certificates[0].NotAfter);
+
+    public static CertificateChain Read(string text)
     {
         try
         {
-            var certificates = new X509CertificateParser().ReadCertificates(Encoding.ASCII.GetBytes(pem));
+            var encoded = text.Contains("-----BEGIN", StringComparison.Ordinal) ? Encoding.ASCII.GetBytes(text) : Convert.FromBase64String(text);
+            var certificates = new X509CertificateParser().ReadCertificates(encoded);
             return certificates.Count > 0 ? new CertificateChain([.. certificates]) : throw new CryptographicException("There is no certificate in this text.");
         }
-        catch (Exception exception) when (exception is CertificateException or IOException or ArgumentException)
+        catch (Exception exception) when (exception is CertificateException or IOException or ArgumentException or FormatException or InvalidCastException)
         {
             throw new CryptographicException("The certificate cannot be read.", exception);
         }

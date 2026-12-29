@@ -41,6 +41,18 @@
         </StackPanel>
       </Border>
 
+      <TextBlock Classes="heading" Text="{f:Text transfer.title}" />
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="soft" Text="{f:Text transfer.help}" />
+          <TextBlock Text="{Binding TransferFolder}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Command="{Binding ChooseTransferFolderCommand}" Content="{f:Text backup.choose}" />
+            <Button Command="{Binding ForgetTransferFolderCommand}" Content="{f:Text remove}" IsVisible="{Binding HasTransferFolder}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
       <TextBlock Classes="heading" Text="{f:Text settings.security}" />
       <Border Classes="card">
         <StackPanel Classes="form" Spacing="10">

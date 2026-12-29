@@ -7,12 +7,13 @@
 - At most once a day, and only if something changed, Hinkelstein writes **one encrypted file** and checks that it can be read. The last ten stay.
 - A USB stick, a network drive or a synced folder is best. Whoever finds the file sees no titles and no passwords, only [outward things](Cryptography#what-an-attacker-sees) such as its date.
 - It opens only with your YubiKeys or your recovery code.
+- **No backup yet, or none for a week?** The overview tells you. A phone keeps quiet if it syncs with another device of yours.
 
 **Restore:** on a new installation choose **Restore a backup**, then the file, then touch your YubiKey.
 
-## Export a database
+## Export databases
 
-**Manage database → Export** writes a single database as an encrypted file. **Import** on the overview reads it again.
+**Overview → Export** writes the databases you tick into one encrypted file. **Import** next to it reads it again. **Settings → Exports and imports** sets the folder where both start.
 
 There is no readable export, on purpose. A file with all your passwords is exactly what an attacker wishes for.
 

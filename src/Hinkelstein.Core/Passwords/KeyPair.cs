@@ -1,4 +1,5 @@
-﻿using Hinkelstein.Core.Foundation.Cryptography;
+﻿using System.Security.Cryptography;
+using Hinkelstein.Core.Foundation.Cryptography;
 using Hinkelstein.Core.Foundation.Ssh;
 
 namespace Hinkelstein.Core.Passwords;
@@ -30,6 +31,19 @@ public sealed record KeyPair(string PrivateKey, string PublicKey)
 
     public static string CreateCertificate(string privateKey, string name, DateTimeOffset now) =>
         CertificateChain.CreateSelfSigned(Foundation.Cryptography.PrivateKey.Read(privateKey), name, now, CertificateYears).Print();
+
+    // Null if the text holds no certificate.
+    public static DateTimeOffset? ExpiryOf(string certificate)
+    {
+        try
+        {
+            return certificate.Length > 0 ? CertificateChain.Read(certificate).ExpiresAt : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
 
     // The one-line form that servers and Git hosts ask for.
     public static string PrintForSsh(string privateKey) => new SshKey(Foundation.Cryptography.PrivateKey.Read(privateKey)).PrintPublic();
