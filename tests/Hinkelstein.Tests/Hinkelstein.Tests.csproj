@@ -12,9 +12,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\Hinkelstein.Android\CodeReader.cs" Link="Android\CodeReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia.Headless" />
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="ZXing.Net" />
     <Using Include="Xunit" />
   </ItemGroup>
 

@@ -15,13 +15,11 @@ internal sealed class AndroidPlatform : IPlatform
     private readonly Application application;
     private readonly Foreground foreground = new();
     private readonly NfcReader nfc;
-    private readonly CodeCamera camera;
 
     public AndroidPlatform(Application application)
     {
         this.application = application;
         this.nfc = new NfcReader(this.foreground);
-        this.camera = new CodeCamera(this.foreground);
         this.Updater = new AndroidUpdater(application);
         application.RegisterActivityLifecycleCallbacks(this.foreground);
         this.foreground.Left += (_, _) => this.Left?.Invoke(this, EventArgs.Empty);
@@ -50,7 +48,8 @@ internal sealed class AndroidPlatform : IPlatform
 
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => new CtapSecurityKey(new PhoneConnector(this.foreground, this.nfc), new PinDialog(dialogs));
 
-    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => this.camera.ScanAsync(cancellation);
+    public Task<string?> ScanCodeAsync(CancellationToken cancellation) =>
+        this.foreground.Activity is { } activity ? CodeScanner.ScanAsync(activity, cancellation) : Task.FromResult<string?>(null);
 
     public bool CopySecret(string secret, TimeSpan lifetime)
     {
