@@ -21,6 +21,8 @@ public sealed partial class LockedPage(Workspace workspace) : Page
 
     public override void Refresh() => this.OnPropertyChanged(nameof(this.Online));
 
+    public override void NotePresence() => this.Refresh();
+
     [RelayCommand]
     private Task UnlockAsync() => workspace.UnlockAsync();
 

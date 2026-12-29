@@ -15,7 +15,7 @@ internal sealed class ImportDesk(Workspace workspace)
     public async Task ImportAsync()
     {
         PickedFile? file = null;
-        await workspace.Activity.RunAsync("busy.open", async _ => file = await workspace.Files.OpenAsync(Texts.Get("import.title")));
+        await workspace.Activity.RunAsync("busy.open", async _ => file = await workspace.Files.OpenAsync(Texts.Get("import.title"), workspace.Settings.Current.TransferFolder));
         if (file is null)
         {
             return;

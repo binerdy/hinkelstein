@@ -1,0 +1,40 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:entries="using:Hinkelstein.App.Entries"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Entries.EntryListView"
+  x:DataType="entries:EntryList"
+  Container.Name="entries"
+  Container.Sizing="Width">
+  <UserControl.Styles>
+    <ContainerQuery Name="entries" Query="max-width:480">
+      <Style Selector="TextBlock.when">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <ItemsControl ItemsSource="{Binding Items}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="entries:EntryItem">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <Button Classes="row" Command="{Binding $parent[entries:EntryListView].((entries:EntryList)DataContext).OpenCommand}" CommandParameter="{Binding}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Classes="badge"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Path Classes="icon danger" Data="{StaticResource IconWarning}" IsVisible="{Binding NeedsAttention}" />
+                <TextBlock Classes="soft when" Text="{Binding LastUsed}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button Classes="round" Command="{Binding $parent[entries:EntryListView].((entries:EntryList)DataContext).CopyUserNameCommand}" CommandParameter="{Binding}" Grid.Column="1" IsVisible="{Binding CanCopyUserName}" VerticalAlignment="Center" ToolTip.Tip="{f:Text entry.copyUserName}" AutomationProperties.Name="{f:Text entry.copyUserName}"><Path Classes="icon soft" Data="{StaticResource IconPerson}" /></Button>
+          <Button Classes="round" Command="{Binding $parent[entries:EntryListView].((entries:EntryList)DataContext).CopyPasswordCommand}" CommandParameter="{Binding}" Grid.Column="2" IsVisible="{Binding CanCopyPassword}" VerticalAlignment="Center" ToolTip.Tip="{f:Text entry.copyPassword}" AutomationProperties.Name="{f:Text entry.copyPassword}"><Path Classes="icon soft" Data="{StaticResource IconKey}" /></Button>
+        </Grid>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

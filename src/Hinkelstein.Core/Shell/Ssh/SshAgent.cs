@@ -23,7 +23,7 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
     private readonly CancellationTokenSource stop = new();
     private Task running = Task.CompletedTask;
 
-    public void Start() => this.running = this.AcceptAsync();
+    public void Start() => this.running = ShellPipe.ServeAsync(name, this.AcceptAsync, this.stop.Token);
 
     public async ValueTask DisposeAsync()
     {
@@ -62,23 +62,15 @@ public sealed class SshAgent(ISshApproval approval, string name = SshAgent.Defau
         return message;
     }
 
-    private async Task AcceptAsync()
+    private async Task AcceptAsync(NamedPipeServerStream pipe)
     {
-        while (!this.stop.IsCancellationRequested)
+        try
         {
-            var pipe = ShellPipe.Listen(name);
-            await using (pipe.ConfigureAwait(false))
-            {
-                try
-                {
-                    await pipe.WaitForConnectionAsync(this.stop.Token).ConfigureAwait(false);
-                    await this.TalkAsync(pipe).ConfigureAwait(false);
-                }
-                catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException or OverflowException)
-                {
-                    // The SSH client hung up, spoke nonsense or the app is closing.
-                }
-            }
+            await this.TalkAsync(pipe).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException or OverflowException)
+        {
+            // The SSH client hung up, spoke nonsense or the app is closing.
         }
     }
 

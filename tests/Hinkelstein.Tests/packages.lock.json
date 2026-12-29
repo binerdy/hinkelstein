@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net10.0": {
+    "net11.0": {
       "Avalonia.Headless": {
         "type": "Direct",
         "requested": "[12.2.2, )",
@@ -51,6 +51,12 @@
         "dependencies": {
           "xunit.v3.mtp-v2": "[4.0.4]"
         }
+      },
+      "ZXing.Net": {
+        "type": "Direct",
+        "requested": "[0.16.11, )",
+        "resolved": "0.16.11",
+        "contentHash": "OZfAVu88hl87BffQ+rlWCj/vLvAhhCK4QnFaoveeF/MY8SjHNSYBQ3qyUEWlPKNgBQGh1syXhCDg10vUnCsqkg=="
       },
       "Avalonia.BuildServices": {
         "type": "Transitive",
@@ -268,6 +274,13 @@
           "Hinkelstein.Core": "[0.0.0-dev, )"
         }
       },
+      "hinkelstein-pkcs11": {
+        "type": "Project",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
+          "Hinkelstein.Core": "[0.0.0-dev, )"
+        }
+      },
       "hinkelstein.app": {
         "type": "Project",
         "dependencies": {
@@ -283,7 +296,7 @@
         "type": "Project",
         "dependencies": {
           "BouncyCastle.Cryptography": "[2.7.0, )",
-          "System.Formats.Cbor": "[10.0.16, )"
+          "System.Formats.Cbor": "[11.0.1, )"
         }
       },
       "Avalonia": {
@@ -329,7 +342,7 @@
       },
       "Microsoft.Win32.SystemEvents": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
+        "requested": "[11.0.1, )",
         "resolved": "8.0.0",
         "contentHash": "9opKRyOKMCi2xJ7Bj7kxtZ1r9vbzosMvRrdEhVhDz8j8MoBGgB+WmC94yH839NPH+BclAjtQ/pyagvi/8gDLkw=="
       },
@@ -344,10 +357,10 @@
       },
       "System.Formats.Cbor": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "vJ67m0kqEDWG59y8K1wYYLkcXXGfaoAILB2nG5KK4DgGspZXvlmwDtQcxRq4RCzaG1ad2wK9Q8nvhMtrYLMF9A=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "8trLF3kGan4H65o4+Rim1nRKZ7G8asrujlhzaJHtPBsbNYhgZH90c+UvimY7ctoMcXxnc/AjPzc0RB7qortkfA=="
       }
     }
   }
-}
+}

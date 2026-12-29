@@ -27,6 +27,6 @@ public static class Importer
         }
 
         var text = Encoding.UTF8.GetString(file.Span).TrimStart('\uFEFF');
-        return text.TrimStart().StartsWith('{') ? BitwardenImport.Read(text) : CsvImport.Read(text);
+        return text.TrimStart().StartsWith('{', StringComparison.Ordinal) ? BitwardenImport.Read(text) : CsvImport.Read(text);
     }
 }

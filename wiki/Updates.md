@@ -1,10 +1,11 @@
 # Updates
 
-**TL;DR** Hinkelstein looks for updates by itself. It installs only what the developer has signed by hand with a YubiKey.
+**TL;DR** Hinkelstein looks for a new version once a day and tells you. It installs only what the developer has signed by hand with a YubiKey, and only when you say so.
 
 - The installed version is at the bottom right: date and build number, for example `2026-12-27.17`.
 - **Devices** shows which version your other devices run.
-- When an update is ready, you decide when to install it. Your vault stays where it is.
+- When there is a new version, **Update to …** appears next to the version. Press it to download and install. Android asks once more. Your vault stays where it is.
+- You can also look yourself under **Settings → Check for updates**, or turn the daily look off there.
 
 ## Why GitHub alone cannot send you anything
 
@@ -36,3 +37,5 @@ For each release:
 ```
 
 You need [`gh`](https://cli.github.com), the Android build tools and your YubiKey.
+
+Is the Android key in Hinkelstein? Then add the title of its entry, for example `-AndroidKey "Hinkelstein Android key"`, and [no password or file is needed](Signing-for-programs). The release itself is always signed directly by the YubiKey, never through Hinkelstein: a hacked app must not be able to sign its own update.

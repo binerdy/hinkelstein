@@ -41,6 +41,18 @@
         </StackPanel>
       </Border>
 
+      <TextBlock Classes="heading" Text="{f:Text transfer.title}" />
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="soft" Text="{f:Text transfer.help}" />
+          <TextBlock Text="{Binding TransferFolder}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Command="{Binding ChooseTransferFolderCommand}" Content="{f:Text backup.choose}" />
+            <Button Command="{Binding ForgetTransferFolderCommand}" Content="{f:Text remove}" IsVisible="{Binding HasTransferFolder}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
       <TextBlock Classes="heading" Text="{f:Text settings.security}" />
       <Border Classes="card">
         <StackPanel Classes="form" Spacing="10">
@@ -48,6 +60,7 @@
           <ComboBox ItemsSource="{Binding LockTimes}" SelectedItem="{Binding LockTime}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
           <ToggleSwitch IsChecked="{Binding AnswersPrograms}" Content="{f:Text settings.programs}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
           <ToggleSwitch IsChecked="{Binding AnswersSsh}" Content="{f:Text settings.ssh}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
+          <ToggleSwitch IsChecked="{Binding AnswersSigning}" Content="{f:Text settings.signing}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
         </StackPanel>
       </Border>
 
@@ -61,10 +74,13 @@
 
       <TextBlock Classes="heading" Text="{f:Text settings.version}" />
       <Border Classes="card">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-          <TextBlock Text="{Binding Version}" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Command="{Binding UpdateCommand}" Content="{f:Text update.check}" IsVisible="{Binding CanUpdate}" />
-        </Grid>
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Binding Version}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Command="{Binding UpdateCommand}" Content="{f:Text update.check}" IsVisible="{Binding CanUpdate}" />
+          </Grid>
+          <ToggleSwitch IsChecked="{Binding LooksForUpdates}" Content="{f:Text settings.updates}" OnContent="" OffContent="" IsVisible="{Binding CanUpdate}" />
+        </StackPanel>
       </Border>
     </StackPanel>
   </ScrollViewer>

@@ -4,18 +4,20 @@ using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 using Hinkelstein.Core.Filling;
 using Hinkelstein.Core.Shell;
+using Hinkelstein.Core.Shell.Signing;
 using Hinkelstein.Core.Shell.Ssh;
 using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.App.Requests;
 
 // Stands between programs and the vault: shows who wants what, then asks for the YubiKey.
-public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDisposable
+public sealed class RequestDesk(Workspace workspace) : ISshApproval, ISigningApproval, IAsyncDisposable
 {
     private const int LongestPurpose = 300;
 
     private ShellHub? shell;
     private SshAgent? ssh;
+    private SigningAgent? signing;
 
     public async Task ApplySettingsAsync()
     {
@@ -40,6 +42,17 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDispo
         {
             await this.ssh.DisposeAsync();
             this.ssh = null;
+        }
+
+        if (settings.AnswersSigning && this.signing is null)
+        {
+            this.signing = new SigningAgent(this);
+            this.signing.Start();
+        }
+        else if (!settings.AnswersSigning && this.signing is not null)
+        {
+            await this.signing.DisposeAsync();
+            this.signing = null;
         }
     }
 
@@ -97,6 +110,62 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDispo
             },
             cancellation));
 
+    public Task<bool> OpenAsync(string purpose, Func<OpenVault, Task> conversation, CancellationToken cancellation) => Dispatcher.UIThread.InvokeAsync(async () =>
+    {
+        if (workspace.Door is not { } door)
+        {
+            return false;
+        }
+
+        workspace.Platform.BringToFront();
+        var question = new Question
+        {
+            Title = Texts.Get("request.signing"),
+            Message = $"{Texts.Format("request.purpose", Shorten(OneLine(purpose)))}\n\n{Texts.Get("request.signingHelp")}",
+            Accept = Texts.Get("allow"),
+            Refuse = Texts.Get("refuse"),
+        };
+        if (!await workspace.Dialogs.AskAsync(question, cancellation))
+        {
+            return false;
+        }
+
+        // The program may take minutes, so the user waits only until the vault is open.
+        var opened = new TaskCompletionSource();
+        var use = Task.FromResult(false);
+        var isOpen = await workspace.Activity.TouchAsync(async stop =>
+        {
+            use = door.UseOnceAsync(
+                async vault =>
+                {
+                    opened.SetResult();
+                    await conversation(vault);
+                    return true;
+                },
+                stop);
+            await await Task.WhenAny(opened.Task, use);
+        });
+        if (!isOpen || !await use)
+        {
+            return false;
+        }
+
+        workspace.Sync?.NoteChange();
+        workspace.Navigator.Current?.Refresh();
+        return true;
+    });
+
+    public Task<bool> AllowAsync(string keyTitle, CancellationToken cancellation) => Dispatcher.UIThread.InvokeAsync(() =>
+        workspace.Dialogs.AskAsync(
+            new Question
+            {
+                Title = Texts.Get("request.signing"),
+                Message = Texts.Format("request.signingKey", OneLine(keyTitle)),
+                Accept = Texts.Get("allow"),
+                Refuse = Texts.Get("refuse"),
+            },
+            cancellation));
+
     public async ValueTask DisposeAsync()
     {
         if (this.shell is not null)
@@ -107,6 +176,11 @@ public sealed class RequestDesk(Workspace workspace) : ISshApproval, IAsyncDispo
         if (this.ssh is not null)
         {
             await this.ssh.DisposeAsync();
+        }
+
+        if (this.signing is not null)
+        {
+            await this.signing.DisposeAsync();
         }
     }
 

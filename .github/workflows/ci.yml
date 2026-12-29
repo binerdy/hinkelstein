@@ -44,3 +44,40 @@ jobs:
       - run: dotnet workload install android
 
       - run: dotnet build src/Hinkelstein.Android/Hinkelstein.Android.csproj -c Release
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - run: dotnet workload install ios
+
+      # .NET for iOS accepts only the Xcode it was made for. The name of its pack ends with that version.
+      - name: Choose the right Xcode
+        run: |
+          version=$(ls "$DOTNET_ROOT/packs" | grep -oE '^Microsoft\.iOS\.Sdk\.net11\.0_[0-9.]+' | sed 's/.*_//' | sort -V | tail -1)
+          sudo xcode-select --switch "$(realpath "/Applications/Xcode_$version.app")"
+          xcodebuild -version
+
+      - run: dotnet build src/Hinkelstein.IPhone/Hinkelstein.IPhone.csproj -c Release -r iossimulator-arm64
+
+      - name: Start it in the simulator
+        run: |
+          phone=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" "$(find .artifacts/bin/Hinkelstein.IPhone -name '*.app' -maxdepth 3 | head -1)"
+          xcrun simctl launch "$phone" io.github.binerdy.hinkelstein
+          sleep 20
+          xcrun simctl io "$phone" screenshot iphone.png
+          xcrun simctl spawn "$phone" launchctl list | grep io.github.binerdy.hinkelstein
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iphone
+          path: iphone.png

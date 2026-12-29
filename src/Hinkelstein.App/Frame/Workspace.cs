@@ -4,6 +4,7 @@ using Hinkelstein.App.Databases;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
+using Hinkelstein.App.Updating;
 using Hinkelstein.App.Welcome;
 using Hinkelstein.Core.Backups;
 using Hinkelstein.Core.Devices;
@@ -17,10 +18,10 @@ namespace Hinkelstein.App.Frame;
 public sealed class Workspace : ObservableObject, IAsyncDisposable
 {
     private static readonly TimeSpan PatienceAfterLeaving = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan BackupCheckInterval = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ChoreInterval = TimeSpan.FromMinutes(15);
 
     private readonly IdleLock idleLock;
-    private readonly DispatcherTimer backupTimer;
+    private readonly DispatcherTimer choreTimer;
     private bool isOpenedByRecoveryCode;
     private bool isClosed;
     private bool hasLeft;
@@ -35,7 +36,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Place = new VaultPlace(Path.Combine(platform.DataFolder, "vault"), platform.Protection, TimeProvider.System);
         this.SecurityKey = platform.CreateSecurityKey(this.Dialogs);
         this.idleLock = new IdleLock(() => this.Patience, this.LockOrStop);
-        this.backupTimer = new DispatcherTimer(BackupCheckInterval, DispatcherPriority.Background, (_, _) => _ = this.BackUpIfDueAsync());
+        this.choreTimer = new DispatcherTimer(ChoreInterval, DispatcherPriority.Background, (_, _) => this.DoChores());
+        this.Updates = new UpdateDesk(this);
         platform.Left += (_, _) => this.NoteLeaving();
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
@@ -60,6 +62,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public Activity Activity { get; }
 
+    public UpdateDesk Updates { get; }
+
     public VaultDoor? Door { get; private set; }
 
     public SyncHub? Sync { get; private set; }
@@ -68,7 +72,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public bool IsOpen => this.Door?.Open is not null;
 
-    public string LastBackupProblem { get; private set; } = string.Empty;
+    public bool IsBackupFailing { get; private set; }
 
     internal ISecurityKey SecurityKey { get; }
 
@@ -82,6 +86,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public void Start()
     {
+        this.choreTimer.Start();
+        _ = this.Updates.LookIfDueAsync();
         if (!Vault.ExistsIn(this.Place))
         {
             this.Navigator.Start(new WelcomePage(this));
@@ -97,17 +103,16 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         this.Door = new VaultDoor(vault, this.SecurityKey);
         this.OnPropertyChanged(nameof(this.Door));
-        this.backupTimer.Start();
-        try
+        this.StartSync(vault);
+    }
+
+    public async Task RenewSyncAsync()
+    {
+        if (this.Door is not null && this.Sync is { } old)
         {
-            this.Sync = new SyncHub(vault, AppVersion.Installed);
-            this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
-            this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
-            this.Sync.Start();
-        }
-        catch (System.Net.Sockets.SocketException)
-        {
-            this.Activity.Warn(Texts.Get("problem.sync"));
+            this.Sync = null;
+            await old.DisposeAsync();
+            this.StartSync(this.Door.Vault);
         }
     }
 
@@ -210,14 +215,26 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
         try
         {
-            var keeper = await this.OpenBackupsAsync() ?? throw new IOException(this.Settings.Current.BackupFolderName);
-            await keeper.BackUpIfDueAsync(CancellationToken.None);
-            this.LastBackupProblem = string.Empty;
+            await this.BackUpAsync(keeper => keeper.BackUpIfDueAsync(CancellationToken.None));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BackupDamagedException)
         {
-            this.LastBackupProblem = Texts.Get("backup.failed");
-            this.Activity.Warn(this.LastBackupProblem);
+            this.Activity.Warn(Texts.Get("backup.failed"));
+        }
+    }
+
+    public async Task BackUpAsync(Func<BackupKeeper, Task> backUp)
+    {
+        var isDone = false;
+        try
+        {
+            await backUp(await this.OpenBackupsAsync() ?? throw new IOException(this.Settings.Current.BackupFolderName));
+            this.Settings.Change(settings => settings with { BackedUpAt = TimeProvider.System.GetUtcNow() });
+            isDone = true;
+        }
+        finally
+        {
+            this.NoteBackup(isFailing: !isDone);
         }
     }
 
@@ -229,8 +246,9 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         this.isClosed = true;
+        this.Navigator.Current?.Leave();
         this.idleLock.Dispose();
-        this.backupTimer.Stop();
+        this.choreTimer.Stop();
         this.Door?.Dispose();
         if (this.Sync is not null)
         {
@@ -248,6 +266,21 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
         var question = new Question { Title = Texts.Get("recovery.confirm"), InputLabel = Texts.Get("recovery.code") };
         return await this.AskAsync(question) ? new RecoveryCodeOpener(question.Input) : null;
+    }
+
+    private void StartSync(Vault vault)
+    {
+        try
+        {
+            this.Sync = new SyncHub(vault, AppVersion.Installed);
+            this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
+            this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
+            this.Sync.Start();
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            this.Activity.Warn(Texts.Get("problem.sync"));
+        }
     }
 
     private void Receive(bool hasNews)
@@ -268,9 +301,26 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
             this.Open.Refresh();
             this.VaultChanged?.Invoke(this, EventArgs.Empty);
+            this.Navigator.Current?.Refresh();
         }
 
-        this.Navigator.Current?.Refresh();
+        this.Navigator.Current?.NotePresence();
+    }
+
+    private void NoteBackup(bool isFailing)
+    {
+        var isNews = this.IsBackupFailing != isFailing;
+        this.IsBackupFailing = isFailing;
+        if (isNews && this.IsOpen)
+        {
+            this.Navigator.Current?.Refresh();
+        }
+    }
+
+    private void DoChores()
+    {
+        _ = this.BackUpIfDueAsync();
+        _ = this.Updates.LookIfDueAsync();
     }
 
     private void NoteLeaving()

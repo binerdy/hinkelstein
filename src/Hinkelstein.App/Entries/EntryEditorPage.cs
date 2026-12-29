@@ -95,7 +95,12 @@ public sealed partial class EntryEditorPage : Page
 
     public bool HasPassword => this.IsLogin || this.IsCertificate;
 
+    // A key that is never shown leaves its field empty, and an empty field must not delete it.
+    private string? HiddenKey => this.id is not null && this.PrivateKey.Length == 0 && this.StoredEntry is { UseOnly: true } stored ? stored.PrivateKey : null;
+
     private Entry? StoredEntry => this.workspace.Open.Databases.Find(this.database)?.Find(this.id!);
+
+    private static bool IsText(ReadOnlySpan<byte> content) => content.StartsWith("-----"u8);
 
     [RelayCommand]
     private void Generate()
@@ -118,14 +123,39 @@ public sealed partial class EntryEditorPage : Page
     private Task CreateKeyPairAsync(KeyPairKind kind) => this.workspace.Activity.RunAsync("busy.keyPair", async _ =>
     {
         var pair = await Task.Run(() => KeyPair.Create(kind));
-        (this.PrivateKey, this.PublicKey) = (pair.PrivateKey, pair.PublicKey);
+        this.Take(pair);
     });
 
     [RelayCommand]
     private Task LoadCertificateAsync() => this.LoadAsync(text => this.Certificate = text);
 
     [RelayCommand]
-    private Task LoadPrivateKeyAsync() => this.LoadAsync(text => this.PrivateKey = text);
+    private Task LoadPrivateKeyAsync() => this.workspace.Activity.RunAsync("busy.open", async cancellation =>
+    {
+        if (await this.workspace.Files.OpenAsync(Texts.Get("entry.load")) is not { } file)
+        {
+            return;
+        }
+
+        if (IsText(file.Content.Span))
+        {
+            this.PrivateKey = Encoding.UTF8.GetString(file.Content.Span);
+            return;
+        }
+
+        var question = new Question { Title = Texts.Get("keyStore.title"), Message = Texts.Get("keyStore.help"), InputLabel = Texts.Get("field.password"), IsSecret = true };
+        if (await this.workspace.Dialogs.AskAsync(question, cancellation))
+        {
+            this.Take(await Task.Run(() => KeyPair.Import(file.Content.Span, question.Input), cancellation));
+        }
+    });
+
+    [RelayCommand]
+    private Task CreateCertificateAsync() => this.workspace.Activity.RunAsync("busy.open", _ =>
+    {
+        this.Certificate = KeyPair.CreateCertificate(this.HiddenKey ?? this.PrivateKey, this.Name.Trim() is { Length: > 0 } name ? name : Texts.Get("entry.untitled"), TimeProvider.System.GetUtcNow());
+        return Task.CompletedTask;
+    });
 
     [RelayCommand]
     private void Save()
@@ -160,9 +190,13 @@ public sealed partial class EntryEditorPage : Page
         }
     }
 
+    // The certificate belongs to the key, so an old one goes with the old key.
+    private void Take(KeyPair pair) =>
+        (this.PrivateKey, this.PublicKey, this.Certificate) = (pair.PrivateKey, pair.PublicKey, pair.Certificate);
+
     private EntryDraft CreateDraft()
     {
-        var hiddenKey = this.id is not null && this.PrivateKey.Length == 0 && this.StoredEntry is { UseOnly: true } stored ? stored.PrivateKey : null;
+        var hiddenKey = this.HiddenKey;
         return new EntryDraft
         {
             Kind = this.Kind.Kind,
@@ -172,7 +206,7 @@ public sealed partial class EntryEditorPage : Page
             Password = this.HasPassword ? this.Password : string.Empty,
             Website = this.IsLogin ? this.Website : string.Empty,
             Notes = this.Notes,
-            Certificate = this.IsCertificate ? this.Certificate : string.Empty,
+            Certificate = this.IsCertificate || this.IsKeyPair ? this.Certificate : string.Empty,
             PublicKey = this.IsKeyPair ? this.PublicKey : string.Empty,
             PrivateKey = this.IsKeyPair || this.IsCertificate ? hiddenKey ?? this.PrivateKey : string.Empty,
             UseOnly = (this.IsKeyPair || this.IsCertificate) && (this.IsUseOnly || hiddenKey is not null),
@@ -183,7 +217,7 @@ public sealed partial class EntryEditorPage : Page
     {
         if (await this.workspace.Files.OpenAsync(Texts.Get("entry.load")) is { } file)
         {
-            use(file.Content.Span.StartsWith("-----"u8) ? Encoding.UTF8.GetString(file.Content.Span) : Convert.ToBase64String(file.Content.Span));
+            use(IsText(file.Content.Span) ? Encoding.UTF8.GetString(file.Content.Span) : Convert.ToBase64String(file.Content.Span));
         }
     });
 }

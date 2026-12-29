@@ -10,7 +10,7 @@ public sealed record ReleaseSigner(ReadOnlyMemory<byte> SshKey, ReadOnlyMemory<b
     // One signer per line: the SSH key in base64, a space, the hybrid key in base64.
     public static IReadOnlyList<ReleaseSigner> ReadAll(string text) =>
         [.. text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Where(line => !line.StartsWith('#'))
+            .Where(line => !line.StartsWith('#', StringComparison.Ordinal))
             .Select(line => line.Split(' '))
             .Select(parts => new ReleaseSigner(Convert.FromBase64String(parts[0]), Convert.FromBase64String(parts[1])))];
 

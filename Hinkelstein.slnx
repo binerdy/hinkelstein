@@ -4,6 +4,7 @@
     <Project Path="src/Hinkelstein.Cli/Hinkelstein.Cli.csproj" />
     <Project Path="src/Hinkelstein.Core/Hinkelstein.Core.csproj" />
     <Project Path="src/Hinkelstein.Desktop/Hinkelstein.Desktop.csproj" />
+    <Project Path="src/Hinkelstein.Pkcs11/Hinkelstein.Pkcs11.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Hinkelstein.Release/Hinkelstein.Release.csproj" />

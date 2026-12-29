@@ -14,13 +14,22 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
         get
         {
             var about = this.Entry.UserName.Length > 0 ? this.Entry.UserName : Texts.Get($"kind.{this.Entry.Kind}");
-            return this.ShowsDatabase ? $"{this.Database.Name} · {about}" : about;
+            var important = this.Warning.Length > 0 ? this.Warning : about;
+            return this.ShowsDatabase ? $"{this.Database.Name} · {important}" : important;
         }
     }
 
+    public string Warning { get; } = CertificateExpiry.Warn(Entry);
+
     public string LastUsed => this.Entry.LastUsedAt is null ? string.Empty : Texts.Ago(this.Entry.LastUsedAt);
 
+    public bool CanCopyUserName => this.Entry.UserName.Length > 0;
+
+    public bool CanCopyPassword => this.Entry.Password.Length > 0 && !this.Entry.UseOnly;
+
     public bool HasConflict => this.Entry.Conflicts.Count > 0;
+
+    public bool NeedsAttention => this.HasConflict || this.Warning.Length > 0;
 
     public bool Matches(string search) =>
         search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>

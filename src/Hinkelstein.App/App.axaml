@@ -34,10 +34,12 @@
     <DataTemplate DataType="databases:OverviewPage"><databases:OverviewView /></DataTemplate>
     <DataTemplate DataType="databases:DatabasePage"><databases:DatabaseView /></DataTemplate>
     <DataTemplate DataType="databases:DatabaseSettingsPage"><databases:DatabaseSettingsView /></DataTemplate>
+    <DataTemplate DataType="databases:ExportPage"><databases:ExportView /></DataTemplate>
     <DataTemplate DataType="entries:EntryPage"><entries:EntryView /></DataTemplate>
     <DataTemplate DataType="entries:EntryEditorPage"><entries:EntryEditorView /></DataTemplate>
     <DataTemplate DataType="devices:DevicesPage"><devices:DevicesView /></DataTemplate>
     <DataTemplate DataType="devices:DeviceDatabasesPage"><devices:DeviceDatabasesView /></DataTemplate>
+    <DataTemplate DataType="devices:SyncPage"><devices:SyncView /></DataTemplate>
     <DataTemplate DataType="keys:SecurityKeysPage"><keys:SecurityKeysView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsPage"><settings:SettingsView /></DataTemplate>
   </Application.DataTemplates>

@@ -55,7 +55,7 @@ Without PIN and touch, the YubiKey gives no answer. Hinkelstein always asks for 
 ## What does each change look like?
 
 - It is encrypted with a **fresh key** made for this one change. So a repeated random number, the classic mistake with AES-GCM, does no harm.
-- It is **signed by the device** that made it. A friend cannot write in your name.
+- It is **signed by the device** that made it. Nobody you share with can write in your name.
 - It **contains the fingerprint of the change before**. Nobody can remove or reorder something in the middle without being noticed. If something got lost on the way, your devices ask for it again.
 
 The list of your YubiKeys is **signed by you** as well. So nobody who gets at your files can slip in a key of their own.
@@ -72,9 +72,17 @@ When linking, the scanning device knows from the QR code whose key it must meet.
 
 What travels over this connection is encrypted already. So your devices can sync while they are locked: they carry closed boxes.
 
+## What goes through Cloudflare?
+
+With **Sync now**, the same conversation travels through a [Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) if the devices cannot reach each other directly. All three steps above stay the same, so Cloudflare cannot read or change anything.
+
+- **The QR code is no secret.** It says only where to knock. Whoever is not linked gets no answer.
+- Hinkelstein accepts one exact version of Cloudflare's program and checks its fingerprint (SHA-256) before every start.
+- The tunnel gets a new random address each time and ends when you close the page.
+
 ## What happens when someone leaves?
 
-If you remove a device, a YubiKey or a friend, Hinkelstein makes **new keys**, and everything from then on uses them. Whatever the removed one still writes is ignored. Nobody can take back what someone has already read. That is why you get the list of passwords to change.
+If you remove a device, a YubiKey or a person, Hinkelstein makes **new keys**, and everything from then on uses them. Whatever the removed one still writes is ignored. Nobody can take back what someone has already read. That is why you get the list of passwords to change.
 
 ## Who may update the app?
 
@@ -87,6 +95,7 @@ Every release carries two signatures: Ed25519, made inside a YubiKey with a touc
 | a backup file | its date and rough size, how many databases and changes there are, the names you gave your YubiKeys |
 | your locked, switched-on phone or computer | the same. No titles, no user names, no passwords |
 | your Wi-Fi | that devices with Hinkelstein exist |
+| Cloudflare, during **Sync now** | the internet addresses of both devices, when and how much they sync |
 | your YubiKey without the PIN | nothing. After eight attempts it is blocked for good |
 | your YubiKey **and** the PIN **and** a device or backup | everything. Never keep the PIN with the YubiKey |
 

@@ -22,31 +22,49 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public bool HasShell => false;
 
-    public bool CanScanCodes => false;
+    public Action<string>? Copied { get; init; }
+
+    public string? CodeInSight { get; set; }
+
+    public bool CanScanCodes => this.CodeInSight is not null;
 
     public IUpdater Updater => this;
 
     public bool CanUpdate => true;
 
+    public string? NewVersion { get; set; }
+
+    public int UpdateSearches { get; private set; }
+
+    public bool IsUpdated { get; private set; }
+
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => yubiKey;
 
-    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult<string?>(null);
+    public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult(this.CodeInSight);
 
     public void ChooseForFilling()
     {
     }
 
-    public bool CopySecret(string secret, TimeSpan lifetime) => false;
+    public bool CopySecret(string secret, TimeSpan lifetime)
+    {
+        this.Copied?.Invoke(secret);
+        return this.Copied is not null;
+    }
 
     public void BringToFront()
     {
     }
 
-    public Task<string?> PrepareAsync(CancellationToken cancellation) => Task.FromResult<string?>(null);
-
-    public void InstallAndRestart()
+    public Task<string?> FindAsync(CancellationToken cancellation)
     {
+        this.UpdateSearches++;
+        return Task.FromResult(this.NewVersion);
     }
+
+    public Task<string?> PrepareAsync(CancellationToken cancellation) => Task.FromResult(this.NewVersion);
+
+    public void InstallAndRestart() => this.IsUpdated = true;
 
     public void LeaveApp() => this.Left?.Invoke(this, EventArgs.Empty);
 }

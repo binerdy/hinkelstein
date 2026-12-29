@@ -38,6 +38,15 @@ internal sealed class PrivateKey
 
     public int CurveBits => (this.Key as ECPrivateKeyParameters)?.Parameters.Curve.FieldSize ?? 0;
 
+    public string CertificateAlgorithm => this.Key switch
+    {
+        RsaPrivateCrtKeyParameters => "SHA256withRSA",
+        ECPrivateKeyParameters => "SHA256withECDSA",
+        _ => "Ed25519",
+    };
+
+    public static PrivateKey From(AsymmetricKeyParameter key) => new(key);
+
     public static PrivateKey Read(string pem)
     {
         try
@@ -82,7 +91,9 @@ internal sealed class PrivateKey
         PemEncoding.WriteString("PRIVATE KEY", PrivateKeyInfoFactory.CreatePrivateKeyInfo(this.Key).GetDerEncoded());
 
     public string PrintPublic() =>
-        PemEncoding.WriteString("PUBLIC KEY", SubjectPublicKeyInfoFactory.CreateSubjectPublicKeyInfo(this.PublicKey).GetDerEncoded());
+        PemEncoding.WriteString("PUBLIC KEY", this.ExportPublic());
+
+    public byte[] ExportPublic() => SubjectPublicKeyInfoFactory.CreateSubjectPublicKeyInfo(this.PublicKey).GetDerEncoded();
 
     public byte[] Sign(string algorithm, ReadOnlySpan<byte> message)
     {
@@ -90,5 +101,33 @@ internal sealed class PrivateKey
         signer.Init(forSigning: true, this.Key);
         signer.BlockUpdate(message);
         return signer.GenerateSignature();
+    }
+
+    // ECDSA signatures come as r and s in fixed length, the way PKCS#11 wants them.
+    public byte[] SignHash(ReadOnlySpan<byte> hash, HashAlgorithmName algorithm, bool isPss)
+    {
+        var encoded = PrivateKeyInfoFactory.CreatePrivateKeyInfo(this.Key).GetDerEncoded();
+        try
+        {
+            if (this.Key is RsaPrivateCrtKeyParameters)
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportPkcs8PrivateKey(encoded, out _);
+                return rsa.SignHash(hash.ToArray(), algorithm, isPss ? RSASignaturePadding.Pss : RSASignaturePadding.Pkcs1);
+            }
+
+            if (this.Key is ECPrivateKeyParameters)
+            {
+                using var curve = ECDsa.Create();
+                curve.ImportPkcs8PrivateKey(encoded, out _);
+                return curve.SignHash(hash.ToArray());
+            }
+
+            throw new CryptographicException("This kind of key signs whole messages, not hashes.");
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(encoded);
+        }
     }
 }

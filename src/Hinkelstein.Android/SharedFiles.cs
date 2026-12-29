@@ -3,7 +3,7 @@ using AndroidX.Core.Content;
 
 namespace Hinkelstein.Android;
 
-// The only folder from which we hand files to the camera and the installer.
+// The only folder from which we hand files to the installer.
 [ContentProvider(
     ["io.github.binerdy.hinkelstein.files"],
     Name = "io.github.binerdy.hinkelstein.SharedFiles",
