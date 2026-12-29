@@ -5,27 +5,27 @@ using Hinkelstein.App.Requests;
 using Hinkelstein.Core.Filling;
 using Hinkelstein.Core.Passwords;
 
-namespace Hinkelstein.Desktop.Windows;
+namespace Hinkelstein.Desktop.Typing;
 
 // Types a login into desktop programs, which cannot tell us who they are. For websites the browser extension checks the address.
 internal sealed class TypingDesk : IDisposable
 {
     private readonly Workspace workspace;
-    private readonly HotKey hotKey;
+    private readonly IDisposable shortcut;
 
-    public TypingDesk(Workspace workspace)
+    public TypingDesk(Workspace workspace, ITypingSystem system)
     {
         this.workspace = workspace;
-        this.hotKey = new HotKey(() =>
+        this.shortcut = system.Listen(() =>
         {
-            var target = TargetWindow.InFront();
+            var target = system.InFront();
             Dispatcher.UIThread.Post(() => _ = this.TypeAsync(target));
         });
     }
 
-    public void Dispose() => this.hotKey.Dispose();
+    public void Dispose() => this.shortcut.Dispose();
 
-    private async Task TypeAsync(TargetWindow? target)
+    private async Task TypeAsync(ITypingTarget? target)
     {
         if (target is null or { IsOurs: true } || this.workspace.Door is not { } door)
         {

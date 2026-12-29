@@ -38,11 +38,15 @@ When a website asks, Hinkelstein comes to the front. *In the browser* hands the 
 
 > **Or register your YubiKey directly?** For your most important accounts, yes: that key can never be copied. A passkey in Hinkelstein is on all your devices and in your backup, so losing a YubiKey does not lock you out.
 
-## Other programs on Windows
+## Other programs on Windows and Linux
 
 1. Click into the user name field.
 2. Press **Ctrl+Alt+H**.
 3. Choose the login and touch your YubiKey. Hinkelstein types user name, Tab, password.
+
+If another window comes to the front meanwhile, Hinkelstein stops typing.
+
+On Linux this needs a desktop with **X11**, such as Linux Mint, Xfce or MATE. On **Wayland**, the default of Ubuntu, Fedora and KDE, no program may know which window is in front. A password could end up in the wrong one, so Hinkelstein does not type there. Use copy and paste.
 
 > Not for websites. Typing cannot check the address.
 

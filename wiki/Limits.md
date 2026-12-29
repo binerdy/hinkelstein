@@ -6,7 +6,7 @@ What Hinkelstein cannot do, so you can decide for yourself.
 
 - **No iPhone app.** iPhones are planned; Apple asks for a paid developer account.
 - **No macOS release.** The app itself runs, but it cannot talk to a YubiKey there yet.
-- **On Linux** there is no typing into other programs.
+- **On Linux with Wayland** there is no typing into other programs, only with X11.
 - **On a phone, syncing needs the app to be open.**
 - **Over the internet, devices sync only while "Sync now" is open on both**, and one of them must be a Windows or Linux computer.
 - **Linking over the internet** works only with a code shown by a Windows or Linux computer.

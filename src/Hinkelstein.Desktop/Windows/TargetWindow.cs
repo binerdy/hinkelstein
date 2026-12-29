@@ -1,19 +1,14 @@
 ﻿using System.Diagnostics;
+using Hinkelstein.Desktop.Typing;
 
 namespace Hinkelstein.Desktop.Windows;
 
-// The window that was in front when the user pressed the shortcut.
-internal sealed class TargetWindow
+internal sealed class TargetWindow : ITypingTarget
 {
     private const int LongestTitle = 256;
     private const uint KeyboardType = 1;
     private const ushort TabKey = 9;
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(250);
-    private static readonly HashSet<string> Browsers =
-    [
-        with(StringComparer.OrdinalIgnoreCase),
-        "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "librewolf", "iexplore",
-    ];
 
     private readonly nint handle;
 
@@ -24,7 +19,7 @@ internal sealed class TargetWindow
         this.Title = new string(text, 0, NativeMethods.GetWindowText(handle, text, text.Length));
         _ = NativeMethods.GetWindowThreadProcessId(handle, out var id);
         using var process = Process.GetProcessById(id);
-        this.IsBrowser = Browsers.Contains(process.ProcessName);
+        this.IsBrowser = Browsers.Include(process.ProcessName);
         this.IsOurs = id == Environment.ProcessId;
     }
 
@@ -36,7 +31,6 @@ internal sealed class TargetWindow
 
     public static TargetWindow? InFront() => NativeMethods.GetForegroundWindow() is var window and not 0 ? new TargetWindow(window) : null;
 
-    // Never presses Enter, so the user sees where the text went before anything is sent.
     public async Task<bool> TypeAsync(string userName, string password)
     {
         NativeMethods.SetForegroundWindow(this.handle);
