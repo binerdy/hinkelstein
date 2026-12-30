@@ -6,6 +6,7 @@
 - **Devices** shows which version your other devices run.
 - When there is a new version, **Update to …** appears next to the version. Press it to download and install. Android asks once more. Your vault stays where it is.
 - You can also look yourself under **Settings → Check for updates**, or turn the daily look off there.
+- cloudflared, the helper for [connecting over the internet](Devices-and-sharing#sync-over-the-internet), has its own button. The daily look covers it too, if it is installed.
 
 ## Why GitHub alone cannot send you anything
 

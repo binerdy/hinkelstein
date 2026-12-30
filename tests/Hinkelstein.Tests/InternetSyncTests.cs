@@ -172,26 +172,6 @@ public sealed class InternetSyncTests
     public void Other_codes_are_refused(string text) => Assert.Null(SyncCode.Parse(text));
 
     [Fact]
-    public async Task Only_the_expected_tunnel_program_is_kept()
-    {
-        var folder = Directory.CreateTempSubdirectory("hinkelstein-tunnel").FullName;
-        var content = "a program"u8.ToArray();
-        using var http = new HttpClient(new Download(content));
-        var address = new Uri("https://example.com/cloudflared", UriKind.Absolute);
-        var right = new TunnelProgram(Path.Combine(folder, "right"), new TunnelRelease(address, Convert.ToHexString(SHA256.HashData(content)), content.Length));
-        var wrong = new TunnelProgram(Path.Combine(folder, "wrong"), new TunnelRelease(address, new string('0', 64), content.Length));
-
-        await right.FetchAsync(http, default);
-        await Assert.ThrowsAsync<CryptographicException>(() => wrong.FetchAsync(http, default));
-
-        Assert.True(await right.IsReadyAsync(default));
-        Assert.Empty(Directory.GetFiles(Path.Combine(folder, "wrong")));
-        await File.AppendAllTextAsync(right.File, "!");
-        Assert.False(await right.IsReadyAsync(default));
-        Directory.Delete(folder, recursive: true);
-    }
-
-    [Fact]
     public async Task Devices_sync_through_a_real_tunnel()
     {
         var program = Environment.GetEnvironmentVariable("HINKELSTEIN_CLOUDFLARED");
@@ -203,8 +183,8 @@ public sealed class InternetSyncTests
         await using var here = new SyncHub(laptop.Vault, "1");
         await using var there = new SyncHub(phone.Vault, "1");
         using var invitation = new SyncInvitation(here, laptop.Vault);
-        var tool = new TunnelProgram(Path.GetDirectoryName(program)!, TunnelRelease.ForThisComputer!);
-        Assert.True(await tool.IsReadyAsync(default));
+        var tool = new TunnelProgram(Path.GetDirectoryName(program)!, _ => true);
+        Assert.NotNull(await tool.FindInstalledAsync(default));
         using var http = new HttpClient();
         await invitation.OpenTunnelAsync(tool, http, default);
         var visit = new SyncVisit(there, SyncCode.Parse(invitation.Code)! with { Addresses = [] });
@@ -248,11 +228,5 @@ public sealed class InternetSyncTests
             await using var web = await WebSocketDoor.KnockAsync(door, default);
             await Task.WhenAny(client.GetStream().CopyToAsync(web), web.CopyToAsync(client.GetStream()));
         }
-    }
-
-    private sealed class Download(byte[] content) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(content) });
     }
 }

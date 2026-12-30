@@ -1,6 +1,7 @@
 ﻿using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Hinkelstein.App.Databases;
+using Hinkelstein.App.Devices;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Settings;
 using Hinkelstein.App.Unlocking;
@@ -20,6 +21,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     private static readonly TimeSpan PatienceAfterLeaving = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ChoreInterval = TimeSpan.FromMinutes(15);
 
+    private static readonly HttpClient Http = CreateClient();
+
     private readonly IdleLock idleLock;
     private readonly DispatcherTimer choreTimer;
     private bool isOpenedByRecoveryCode;
@@ -38,6 +41,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.idleLock = new IdleLock(() => this.Patience, this.LockOrStop);
         this.choreTimer = new DispatcherTimer(ChoreInterval, DispatcherPriority.Background, (_, _) => this.DoChores());
         this.Updates = new UpdateDesk(this);
+        this.Tunnels = new TunnelDesk(this, Http);
         platform.Left += (_, _) => this.NoteLeaving();
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
@@ -63,6 +67,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public Activity Activity { get; }
 
     public UpdateDesk Updates { get; }
+
+    public TunnelDesk Tunnels { get; }
 
     public VaultDoor? Door { get; private set; }
 
@@ -90,6 +96,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         this.choreTimer.Start();
         _ = this.Updates.LookIfDueAsync();
+        _ = this.Tunnels.LookIfDueAsync();
         if (!Vault.ExistsIn(this.Place))
         {
             this.Navigator.Start(new WelcomePage(this));
@@ -258,6 +265,14 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         }
     }
 
+    // GitHub refuses clients that do not say who they are.
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Hinkelstein");
+        return client;
+    }
+
     // Whoever has lost every YubiKey has only the recovery code to confirm with.
     private async Task<IVaultOpener?> ChooseOpenerAsync()
     {
@@ -323,6 +338,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         _ = this.BackUpIfDueAsync();
         _ = this.Updates.LookIfDueAsync();
+        _ = this.Tunnels.LookIfDueAsync();
     }
 
     private void NoteLeaving()

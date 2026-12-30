@@ -32,7 +32,8 @@ For devices in different networks, such as a phone on mobile data. Both must be 
 3. Changes go both ways. If something was changed on both sides, choose **Keep this** on either device.
 4. *Everything is the same*? Close the page. The way through the internet is closed too.
 
-- The first time, Hinkelstein asks to download [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare. It opens the way for as long as the page is open. No account needed.
+- This needs [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare. Hinkelstein offers it the first time, or press **Settings → Connect over the internet → Install cloudflared**. It opens the way for as long as the page is open. No account needed.
+- When there is a newer cloudflared, **Update cloudflared to …** appears at the bottom right. Hinkelstein never updates it by itself.
 - **The code usually takes about a minute to appear.** Sometimes Cloudflare needs several.
 - The person you share with is far away? **Copy code** and send it in a message. It is [no secret](Cryptography#what-goes-through-cloudflare).
 - One of the two devices must be a computer with Windows or Linux. Phones only scan.

@@ -32,4 +32,8 @@ public sealed record AppSettings
     public DateTimeOffset? LookedForUpdatesAt { get; init; }
 
     public string? NewestVersion { get; init; }
+
+    public DateTimeOffset? LookedForTunnelAt { get; init; }
+
+    public string? NewestTunnel { get; init; }
 }

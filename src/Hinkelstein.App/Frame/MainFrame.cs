@@ -36,6 +36,8 @@ public sealed partial class MainFrame : ObservableObject
 
     public UpdateDesk Updates => this.workspace.Updates;
 
+    public TunnelDesk Tunnels => this.workspace.Tunnels;
+
     public IReadOnlyList<Section> Sections { get; }
 
     [ObservableProperty]

@@ -9,8 +9,6 @@ namespace Hinkelstein.App.Updating;
 // Looks for a new version once a day, but downloads and installs it only when the user says so.
 public sealed partial class UpdateDesk(Workspace workspace) : ObservableObject
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromDays(1);
-
     private bool isLooking;
 
     public bool HasNews => ReleaseVersion.Parse(workspace.Settings.Current.NewestVersion ?? string.Empty) is { } newest
@@ -18,18 +16,9 @@ public sealed partial class UpdateDesk(Workspace workspace) : ObservableObject
 
     public string Offer => Texts.Format("update.offer", workspace.Settings.Current.NewestVersion ?? string.Empty);
 
-    private bool IsDue
-    {
-        get
-        {
-            var passed = workspace.Place.Time.GetUtcNow() - workspace.Settings.Current.LookedForUpdatesAt;
-            return passed is null || passed >= Interval || passed < TimeSpan.Zero;
-        }
-    }
-
     public async Task LookIfDueAsync()
     {
-        if (this.isLooking || !this.IsDue || !workspace.Settings.Current.LooksForUpdates || !workspace.Platform.Updater.CanUpdate)
+        if (this.isLooking || !Daily.IsDue(workspace.Settings.Current.LookedForUpdatesAt, workspace.Place.Time.GetUtcNow()) || !workspace.Settings.Current.LooksForUpdates || !workspace.Platform.Updater.CanUpdate)
         {
             return;
         }

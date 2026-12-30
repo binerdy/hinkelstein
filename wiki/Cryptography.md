@@ -81,7 +81,8 @@ With **Sync now** and when you link a device over the internet, the same convers
 
 - **The QR code of Sync now is no secret.** It says only where to knock. Whoever is not linked gets no answer.
 - **The QR code for linking is a secret.** Cloudflare never sees it. Whoever cannot prove to know it gets no answer. It works once, and the number on both screens shows whether the right device came.
-- Hinkelstein accepts one exact version of Cloudflare's program and checks its fingerprint (SHA-256) before every start.
+- Hinkelstein installs only Cloudflare's own program: it compares the fingerprint (SHA-256) with the one on GitHub, takes nothing older than the version it was tested with, and on Windows also requires Cloudflare's signature. It checks the fingerprint again before every start.
+- **On Linux, Cloudflare does not sign this program.** There you trust Cloudflare's GitHub account.
 - The tunnel gets a new random address each time and ends when you close the page.
 
 ## What happens when someone leaves?

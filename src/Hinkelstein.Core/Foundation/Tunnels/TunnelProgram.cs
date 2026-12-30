@@ -1,26 +1,31 @@
 ﻿using System.Security.Cryptography;
+using System.Text.Json;
+using Hinkelstein.Core.Foundation.Storage;
 
 namespace Hinkelstein.Core.Foundation.Tunnels;
 
 // Cloudflare's program for the tunnel. It is fetched once the user agreed and checked before every start.
-public sealed class TunnelProgram(string folder, TunnelRelease release)
+public sealed class TunnelProgram(string folder, Func<string, bool> isFromCloudflare)
 {
     private const int PartSize = 128 * 1024;
 
+    private readonly string notePath = Path.Combine(folder, "cloudflared.json");
+
     public string File { get; } = Path.Combine(folder, OperatingSystem.IsWindows() ? "cloudflared.exe" : "cloudflared");
 
-    public async Task<bool> IsReadyAsync(CancellationToken cancellation)
+    // Null if it is missing or was changed since it was installed.
+    public async Task<TunnelRelease?> FindInstalledAsync(CancellationToken cancellation)
     {
-        if (!System.IO.File.Exists(this.File))
+        if (!System.IO.File.Exists(this.File) || this.ReadNote() is not { } installed)
         {
-            return false;
+            return null;
         }
 
         await using var content = System.IO.File.OpenRead(this.File);
-        return Convert.ToHexString(await SHA256.HashDataAsync(content, cancellation).ConfigureAwait(false)) == release.Sha256;
+        return Convert.ToHexString(await SHA256.HashDataAsync(content, cancellation).ConfigureAwait(false)) == installed.Sha256 ? installed : null;
     }
 
-    public async Task FetchAsync(HttpClient http, CancellationToken cancellation)
+    public async Task InstallAsync(TunnelRelease release, HttpClient http, CancellationToken cancellation)
     {
         Directory.CreateDirectory(folder);
         var loading = this.File + ".part";
@@ -30,7 +35,12 @@ public sealed class TunnelProgram(string folder, TunnelRelease release)
             response.EnsureSuccessStatusCode();
             await using (var source = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false))
             {
-                await this.SaveAsync(source, loading, cancellation).ConfigureAwait(false);
+                await SaveAsync(source, loading, release, cancellation).ConfigureAwait(false);
+            }
+
+            if (!isFromCloudflare(loading))
+            {
+                throw new CryptographicException("The downloaded cloudflared is not signed by Cloudflare, so it was thrown away.");
             }
 
             if (!OperatingSystem.IsWindows())
@@ -38,7 +48,8 @@ public sealed class TunnelProgram(string folder, TunnelRelease release)
                 System.IO.File.SetUnixFileMode(loading, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
-            System.IO.File.Move(loading, this.File, overwrite: true);
+            SafeFile.MovePatiently(loading, this.File);
+            SafeFile.Replace(this.notePath, JsonSerializer.SerializeToUtf8Bytes(release, TunnelsJson.Default.TunnelRelease));
         }
         finally
         {
@@ -46,7 +57,7 @@ public sealed class TunnelProgram(string folder, TunnelRelease release)
         }
     }
 
-    private async Task SaveAsync(Stream source, string path, CancellationToken cancellation)
+    private static async Task SaveAsync(Stream source, string path, TunnelRelease release, CancellationToken cancellation)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await using var target = System.IO.File.Create(path);
@@ -64,6 +75,21 @@ public sealed class TunnelProgram(string folder, TunnelRelease release)
         if (Convert.ToHexString(hash.GetHashAndReset()) != release.Sha256)
         {
             throw new CryptographicException("The downloaded cloudflared is not the expected file, so it was thrown away.");
+        }
+    }
+
+    // Hinkelstein up to 2026-12-29.5 left no note and installed only the built-in version.
+    private TunnelRelease? ReadNote()
+    {
+        try
+        {
+            return System.IO.File.Exists(this.notePath)
+                ? JsonSerializer.Deserialize(System.IO.File.ReadAllBytes(this.notePath), TunnelsJson.Default.TunnelRelease)
+                : TunnelRelease.BuiltIn;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }

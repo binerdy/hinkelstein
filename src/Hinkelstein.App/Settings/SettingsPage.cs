@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hinkelstein.App.Devices;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 
@@ -37,6 +38,10 @@ public sealed partial class SettingsPage : Page
     public bool HasShell => this.workspace.Platform.HasShell;
 
     public bool CanFill => this.workspace.Platform.CanFill;
+
+    public bool CanUseTunnels => TunnelDesk.IsPossibleHere;
+
+    public TunnelDesk Tunnels => this.workspace.Tunnels;
 
     public bool CanUpdate => this.workspace.Platform.Updater.CanUpdate;
 
@@ -77,7 +82,11 @@ public sealed partial class SettingsPage : Page
     [ObservableProperty]
     public partial bool LooksForUpdates { get; set; }
 
-    public override void Refresh() => _ = this.ShowLastBackupAsync();
+    public override void Refresh()
+    {
+        _ = this.ShowLastBackupAsync();
+        _ = this.Tunnels.FindAsync(CancellationToken.None);
+    }
 
     public override void Leave() => this.SaveUserName();
 

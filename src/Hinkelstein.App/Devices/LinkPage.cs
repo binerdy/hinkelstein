@@ -80,7 +80,7 @@ public sealed partial class LinkPage : Page, IDisposable
         var linking = this.LinkAsync(shown);
         this.Code = shown.Code;
         this.State = LinkState.Near;
-        if (await new TunnelDesk(this.workspace).FindAsync(this.left) is { } program && this.offer == shown)
+        if (await this.workspace.Tunnels.FindAsync(this.left) is { } program && this.offer == shown)
         {
             await this.OpenTunnelAsync(shown, program);
         }
@@ -91,7 +91,7 @@ public sealed partial class LinkPage : Page, IDisposable
     [RelayCommand]
     private async Task UseInternetAsync()
     {
-        if (await new TunnelDesk(this.workspace).PrepareAsync(this.left) is { } program && this.offer is { } shown && this.State == LinkState.Near)
+        if (await this.workspace.Tunnels.PrepareAsync(this.left) is { } program && this.offer is { } shown && this.State == LinkState.Near)
         {
             await this.OpenTunnelAsync(shown, program);
         }
@@ -107,7 +107,7 @@ public sealed partial class LinkPage : Page, IDisposable
     private async Task OpenTunnelAsync(LinkOffer shown, TunnelProgram program)
     {
         this.State = LinkState.Opening;
-        var isOpen = await TunnelDesk.TryAsync(() => shown.OpenTunnelAsync(program, TunnelDesk.Http, this.left));
+        var isOpen = await TunnelDesk.TryAsync(() => shown.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
         if (this.offer == shown && this.State == LinkState.Opening && !this.left.IsCancellationRequested)
         {
             this.Code = shown.Code;
