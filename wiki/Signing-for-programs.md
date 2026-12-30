@@ -26,6 +26,10 @@ This is good for **one run of the program**, for at most 5 minutes and 20 signat
 
 > **Hinkelstein cannot show you what is signed.** The program sends only a fingerprint of it.
 
+## Choose the key by its certificate
+
+Set the variable `HINKELSTEIN_SIGNING_CERTIFICATE` to the SHA-256 fingerprint of the certificate. The program then sees only this key, whatever its entry is called. Good for scripts, and for programs that cannot choose between keys.
+
 ## Java
 
 Create a file `hinkelstein.cfg`. `hink pkcs11` prints the path of the library:
