@@ -14,7 +14,10 @@
           <StackPanel Grid.Column="1" Spacing="2">
             <TextBlock Classes="name" Text="{Binding Status}" TextWrapping="Wrap" />
             <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="Wrap" />
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsOpening}" Margin="0,10,0,4" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsOpening}" Margin="0,8,0,0">
+              <ProgressBar Value="{Binding Estimate.Percent}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding Estimate.Percent, StringFormat={}{0}%}" MinWidth="38" TextAlignment="Right" />
+            </Grid>
           </StackPanel>
         </Grid>
       </Border>

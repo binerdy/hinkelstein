@@ -200,6 +200,7 @@ public sealed class AppTests : IDisposable
         page.State = LinkState.Opening;
         Assert.True(page.IsOpening);
         Assert.False(page.ShowsCode);
+        await UntilAsync(() => page.Estimate.Percent > 0);
         ShowOnBothScreens(language, "19-link-opening", laptop, laptop);
         page.ShowEarlyCommand.Execute(null);
         Assert.True(page.ShowsCode);
@@ -290,6 +291,17 @@ public sealed class AppTests : IDisposable
         restarted.Start();
         Assert.IsType<WelcomePage>(restarted.Navigator.Current);
     });
+
+    [Fact]
+    public void The_estimate_keeps_rising_but_never_claims_to_be_finished()
+    {
+        int[] percents = [.. Enumerable.Range(0, 600).Select(seconds => OpeningEstimate.PercentAfter(TimeSpan.FromSeconds(seconds)))];
+
+        Assert.Equal(0, percents[0]);
+        Assert.InRange(percents[60], 60, 80);
+        Assert.Equal(percents.Order(), percents);
+        Assert.All(percents, percent => Assert.InRange(percent, 0, 95));
+    }
 
     [Fact]
     public Task A_password_can_be_copied_from_the_list_unless_it_may_only_be_used() => Run(async () =>

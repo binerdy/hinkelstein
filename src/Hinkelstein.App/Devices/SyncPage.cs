@@ -29,6 +29,7 @@ public sealed partial class SyncPage : Page, IDisposable
         this.hub = hub;
         this.left = this.leaving.Token;
         this.Conflicts = new ConflictList(workspace);
+        this.Estimate = new OpeningEstimate(workspace.Place.Time);
         hub.Synced += this.NoteSync;
     }
 
@@ -38,6 +39,8 @@ public sealed partial class SyncPage : Page, IDisposable
     public override TimeSpan? Patience => TimeSpan.FromMinutes(20);
 
     public ConflictList Conflicts { get; }
+
+    public OpeningEstimate Estimate { get; }
 
     public bool CanScan => this.workspace.Platform.CanScanCodes;
 
@@ -90,6 +93,7 @@ public sealed partial class SyncPage : Page, IDisposable
         }
 
         this.leaving.Dispose();
+        this.Estimate.Stop();
         this.invitation?.Dispose();
     }
 
@@ -143,9 +147,15 @@ public sealed partial class SyncPage : Page, IDisposable
     private async Task<bool> OpenTunnelAsync(SyncInvitation from)
     {
         TunnelProgram? program = null;
-        return await TunnelDesk.TryAsync(async () => program = await this.workspace.Tunnels.PrepareAsync(this.left))
-            && program is not null
-            && await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
+        if (!await TunnelDesk.TryAsync(async () => program = await this.workspace.Tunnels.PrepareAsync(this.left)) || program is null || this.left.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        this.Estimate.Start();
+        var isOpen = await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
+        this.Estimate.Stop();
+        return isOpen;
     }
 
     private void Visit(string text)
