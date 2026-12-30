@@ -13,6 +13,8 @@ internal sealed class Foreground : Java.Lang.Object, Application.IActivityLifecy
 
     public event EventHandler? Resumed;
 
+    public event EventHandler? Focused;
+
     public AvaloniaActivity? Activity { get; private set; }
 
     public bool IsAway => this.visible == 0;
@@ -46,6 +48,8 @@ internal sealed class Foreground : Java.Lang.Object, Application.IActivityLifecy
         this.Activity = activity as AvaloniaActivity ?? this.Activity;
         this.Resumed?.Invoke(this, EventArgs.Empty);
     }
+
+    public void OnWindowFocused() => this.Focused?.Invoke(this, EventArgs.Empty);
 
     public void OnActivityCreated(Activity activity, Bundle? savedInstanceState)
     {

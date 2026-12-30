@@ -11,7 +11,7 @@
 
 The code works once and for three minutes. It is a **secret**: if you copy it, send it only to the device you want to link.
 
-**Not in the same network, or does a firewall block the way?** Press **Connect over the internet** under the code, and wait until the page says that the code works over the internet too. Then scan it. The databases arrive the same way, so keep the page open until it says *Everything is the same*. This needs [cloudflared](#sync-over-the-internet), and the code must come from a Windows or Linux computer.
+**Not in the same network, or does a firewall block the way?** Press **Connect over the internet** under the code. The code disappears and comes back as soon as it works over the internet too, usually after about a minute. Then scan it. (Once cloudflared is installed, this happens by itself.) The databases arrive the same way, so keep the page open until it says *Everything is the same*. This needs [cloudflared](#sync-over-the-internet), and the code must come from a Windows or Linux computer.
 
 > **Different numbers? Choose "Different".** Then someone is interfering.
 

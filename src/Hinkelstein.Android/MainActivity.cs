@@ -13,6 +13,15 @@ namespace Hinkelstein.Android;
     WindowSoftInputMode = SoftInput.AdjustResize)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+        {
+            (this.Application as HinkelsteinApplication)?.Foreground?.OnWindowFocused();
+        }
+    }
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         SecretWindow.Protect(this);

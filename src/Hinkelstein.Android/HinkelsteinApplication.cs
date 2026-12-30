@@ -7,9 +7,12 @@ namespace Hinkelstein.Android;
 [Application(AllowBackup = false, DataExtractionRules = "@xml/data_extraction_rules", Icon = "@mipmap/icon", Label = "Hinkelstein", SupportsRtl = true, Theme = "@style/Hinkelstein")]
 internal sealed class HinkelsteinApplication(nint handle, JniHandleOwnership ownership) : AvaloniaAndroidApplication<App.App>(handle, ownership)
 {
+    public Foreground? Foreground { get; private set; }
+
     public override void OnCreate()
     {
-        var platform = new AndroidPlatform(this);
+        this.Foreground = new Foreground();
+        var platform = new AndroidPlatform(this, this.Foreground);
         App.App.CreatePlatform = () => platform;
         base.OnCreate();
     }

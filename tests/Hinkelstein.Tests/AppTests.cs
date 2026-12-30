@@ -194,6 +194,14 @@ public sealed class AppTests : IDisposable
         var showing = devices.ShowCodeCommand.ExecuteAsync(null);
         var page = Assert.IsType<LinkPage>(laptop.Navigator.Current);
         ShowOnBothScreens(language, "19-link", laptop, laptop);
+        page.State = LinkState.Opening;
+        Assert.False(page.ShowsCode);
+        ShowOnBothScreens(language, "19-link-opening", laptop, laptop);
+        page.ShowEarlyCommand.Execute(null);
+        Assert.True(page.ShowsCode);
+        ShowOnBothScreens(language, "19-link-early", laptop, laptop);
+        page.State = LinkState.Anywhere;
+        Assert.True(page.ShowsCode);
         laptopPlatform.LeaveApp();
         Assert.True(laptop.IsOpen);
         Assert.Equal(TimeSpan.FromMinutes(1), laptop.Patience);
