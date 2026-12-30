@@ -44,10 +44,12 @@ public sealed partial class LinkPage : Page, IDisposable
 
     public bool ShowsCode => this.HasCode && !this.IsHeldBack;
 
-    public bool IsHeldBack => this.State == LinkState.Opening && !this.IsEarly;
+    public bool IsOpening => this.State == LinkState.Opening;
+
+    public bool IsHeldBack => this.IsOpening && !this.IsEarly;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew), nameof(ShowsCode), nameof(IsHeldBack))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew), nameof(ShowsCode), nameof(IsOpening), nameof(IsHeldBack))]
     public partial LinkState State { get; internal set; }
 
     public string Status => Texts.Format($"link.{this.Text}", this.device?.Name);
@@ -63,7 +65,7 @@ public sealed partial class LinkPage : Page, IDisposable
     [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(ShowsCode), nameof(IsHeldBack))]
     private partial bool IsEarly { get; set; }
 
-    private string Text => this.State == LinkState.Opening && this.IsEarly ? "Early" : $"{this.State}";
+    private string Text => this.IsOpening && this.IsEarly ? "Early" : $"{this.State}";
 
     public override void Leave() => this.Dispose();
 

@@ -151,11 +151,14 @@ public sealed class AppTests : IDisposable
         var opening = devices.SyncNowCommand.ExecuteAsync(null);
         if (TunnelRelease.BuiltIn is not null)
         {
-            (await QuestionAsync(laptop)).No();
+            var question = await QuestionAsync(laptop);
+            Assert.True(Assert.IsType<SyncPage>(laptop.Navigator.Current).IsOpening);
+            question.No();
         }
 
         await opening;
         var shown = Assert.IsType<SyncPage>(laptop.Navigator.Current);
+        Assert.False(shown.IsOpening);
         phonePlatform.CodeInSight = shown.Code;
         var phoneDevices = new DevicesPage(phone);
         phone.Navigator.Start(phoneDevices);
@@ -195,12 +198,14 @@ public sealed class AppTests : IDisposable
         var page = Assert.IsType<LinkPage>(laptop.Navigator.Current);
         ShowOnBothScreens(language, "19-link", laptop, laptop);
         page.State = LinkState.Opening;
+        Assert.True(page.IsOpening);
         Assert.False(page.ShowsCode);
         ShowOnBothScreens(language, "19-link-opening", laptop, laptop);
         page.ShowEarlyCommand.Execute(null);
         Assert.True(page.ShowsCode);
         ShowOnBothScreens(language, "19-link-early", laptop, laptop);
         page.State = LinkState.Anywhere;
+        Assert.False(page.IsOpening);
         Assert.True(page.ShowsCode);
         laptopPlatform.LeaveApp();
         Assert.True(laptop.IsOpen);
