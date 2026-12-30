@@ -54,6 +54,10 @@ shows real conflicts. Logs travel as they are, so syncing works while locked.
 ### The hub is any device that is on
 There is no central device. Every device passes on what it has, so two phones can meet through a computer.
 
+### A removed device deletes its own copy
+The person signs a farewell that names the device and the lock made at the removal. All own devices pass it on while locked.
+Only a device that is still linked to the sender and has no newer lock obeys, so neither a friend nor an old farewell can erase one.
+
 ### GitHub cannot ship an update
 Workflows build drafts. The app accepts only releases with a YubiKey signature and a post-quantum signature made by the
 developer.

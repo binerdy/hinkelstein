@@ -70,7 +70,8 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
             ("name", device.Name),
             ("personName", device.PersonName),
             ("databases", device.Databases is null ? null : string.Join(',', device.Databases)),
-            ("removed", device.IsRemoved ? "yes" : null));
+            ("removed", device.IsRemoved ? "yes" : null),
+            ("farewell", device.Farewell is null ? null : JsonSerializer.Serialize(device.Farewell, VaultJson.Default.Farewell)));
 
     public void Dispose() => records.Dispose();
 
@@ -80,5 +81,6 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
             record["name"] ?? string.Empty,
             record["personName"] ?? string.Empty,
             record["databases"]?.Split(',', StringSplitOptions.RemoveEmptyEntries),
-            record["removed"] is not null);
+            record["removed"] is not null,
+            record["farewell"] is { } farewell ? JsonSerializer.Deserialize(farewell, VaultJson.Default.Farewell) : null);
 }

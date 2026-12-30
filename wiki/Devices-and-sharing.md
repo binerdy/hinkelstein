@@ -53,7 +53,13 @@ They can now **read and change everything in this database**, and nothing else. 
 
 ## Remove one of your devices
 
-**Devices → Remove.** It gets nothing new and all keys are replaced. Whatever is still on it stays encrypted.
+**Devices → Remove.** It gets nothing new and all keys are replaced. **The next time it meets one of your devices, it deletes its copy**, even while both are locked. Until then, **Devices** shows that it still has one.
+
+- For this, Hinkelstein must be open on the removed device, in the same network. Or [go over the internet](#sync-over-the-internet).
+- What it has not synced by then is lost, so let it sync before you remove it.
+- Its backups in a folder of your choice stay. Delete them yourself.
+- A lost device may never connect again. Its copy stays encrypted and opens only with your YubiKey and PIN.
+- Changed your mind? Link it again.
 
 ## They do not find each other?
 

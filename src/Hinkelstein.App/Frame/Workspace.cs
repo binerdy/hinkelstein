@@ -111,6 +111,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public void Use(Vault vault)
     {
         this.Door = new VaultDoor(vault, this.SecurityKey);
+        vault.Erased += (_, _) => Dispatcher.UIThread.Post(() => _ = this.LetGoAsync(vault));
         this.OnPropertyChanged(nameof(this.Door));
         this.StartSync(vault);
     }
@@ -291,6 +292,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         {
             this.Sync = new SyncHub(vault, AppVersion.Installed);
             this.Sync.Synced += (_, synced) => Dispatcher.UIThread.Post(() => this.Receive(synced.Result.HasNews));
+            this.Sync.CopyErased += (_, erased) => Dispatcher.UIThread.Post(() => this.TellErased(erased.Result.DeviceName));
             this.Sync.PresenceChanged += (_, _) => Dispatcher.UIThread.Post(() => this.Receive(hasNews: false));
             this.Sync.Start();
         }
@@ -298,6 +300,51 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         {
             this.Activity.Warn(Texts.Get("problem.sync"));
         }
+    }
+
+    // Another device removed this one, and the files are gone already.
+    private async Task LetGoAsync(Vault vault)
+    {
+        if (this.isClosed || this.Door?.Vault != vault)
+        {
+            return;
+        }
+
+        this.Dialogs.CloseAll();
+        this.Activity.Cancel();
+        this.Door.Dispose();
+        this.Door = null;
+        this.OnPropertyChanged(nameof(this.Door));
+        this.OnPropertyChanged(nameof(this.IsOpen));
+        this.Navigator.Start(new WelcomePage(this));
+        if (this.Sync is { } sync)
+        {
+            this.Sync = null;
+            await sync.DisposeAsync();
+        }
+
+        vault.Dispose();
+        try
+        {
+            Vault.DeleteFrom(this.Place);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Only databases without keys are left.
+        }
+
+        await this.AskAsync(new Question { Title = Texts.Get("device.wasRemoved"), Message = Texts.Get("device.wasRemovedHelp"), Refuse = string.Empty });
+    }
+
+    private void TellErased(string device)
+    {
+        if (this.IsOpen)
+        {
+            this.Open.Refresh();
+            this.Navigator.Current?.Refresh();
+        }
+
+        this.Activity.Tell(Texts.Format("device.erased", device));
     }
 
     private void Receive(bool hasNews)

@@ -44,6 +44,13 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <ItemsControl ItemsSource="{Binding Leaving}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="soft" Text="{Binding}" TextWrapping="Wrap" Margin="4,0,4,8" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <TextBlock Classes="heading" Text="{f:Text devices.friends}" />
       <TextBlock Classes="soft" Text="{f:Text devices.noFriends}" IsVisible="{Binding HasNoFriends}" Margin="4,0" />
       <ItemsControl ItemsSource="{Binding Friends}">

@@ -112,10 +112,12 @@ public sealed class LinkOffer : IDisposable
         var conversation = new LinkConversation(connection, dialog, cancellation);
         var other = await conversation.IntroduceAsync(session.Introduce()).ConfigureAwait(false);
         var certificate = other.Certificate ?? session.Person.Certify(connection.PeerKey);
-        await conversation.AgreeAsync(other, certificate.Person == session.Person.Id, () => other.Certificate is null
+        var answer = await conversation.AgreeAsync(other, certificate.Person == session.Person.Id, () => other.Certificate is null
             ? new LinkWelcome(IsAgreed: true, certificate, session.Vault.Lock)
-            : new LinkWelcome(IsAgreed: true)).ConfigureAwait(false);
-        return this.vault.Devices.Add(certificate, other, connection.Channel);
+            : this.vault.Devices.Welcome(certificate)).ConfigureAwait(false);
+        var device = this.vault.Devices.Add(certificate, other, connection.Channel);
+        this.vault.Devices.TakeOver(answer.VaultLock);
+        return device;
     }
 
     private async Task ListenAsync(CancellationToken cancellation)

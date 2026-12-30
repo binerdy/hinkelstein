@@ -48,6 +48,9 @@ public sealed class SyncHub : IAsyncDisposable
 
     public event EventHandler? PresenceChanged;
 
+    // A removed device of mine has deleted its copy.
+    public event EventHandler<SyncedEventArgs>? CopyErased;
+
     public int Port => ((IPEndPoint)this.listener.LocalEndpoint).Port;
 
     public void Start() => this.running = Task.WhenAll(this.AcceptAsync(), this.SendBeaconsAsync(), this.HearBeaconsAsync());
@@ -164,7 +167,7 @@ public sealed class SyncHub : IAsyncDisposable
 
     private async Task<SyncResult> CallAsync(string device, Stream stream, string? host, CancellationToken cancellation)
     {
-        var link = this.vault.Device.FindLink(device) ?? throw new InvalidOperationException("This device is not linked.");
+        var link = this.vault.Device.FindLink(device) ?? this.vault.Device.FindDismissed(device)?.Link ?? throw new InvalidOperationException("This device is not linked.");
         using var shared = SecretBytes.CopyOf(link.BeaconKey.Span);
         var connection = await Handshake.StartAsync(stream, shared, this.vault.Device.Identity.Key, cancellation).ConfigureAwait(false);
         return await this.ConverseAsync(connection, host, cancellation).ConfigureAwait(false);
@@ -172,7 +175,7 @@ public sealed class SyncHub : IAsyncDisposable
 
     private async Task<bool> ListenAsync(Stream stream, string? host, CancellationToken cancellation)
     {
-        var shared = this.vault.Links.Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
+        var shared = this.vault.Links.Concat(this.LinksToDismissed()).Select(link => SecretBytes.CopyOf(link.BeaconKey.Span)).ToList();
         try
         {
             var connection = await this.ShakeHandsAsync(stream, shared).ConfigureAwait(false);
@@ -216,16 +219,18 @@ public sealed class SyncHub : IAsyncDisposable
     {
         await using var channel = connection.Channel;
         var device = Fingerprint.Of(connection.PeerKey.Span);
+        if (this.vault.Device.FindDismissed(device) is { } dismissed)
+        {
+            return await this.SayFarewellAsync(dismissed, channel, cancellation).ConfigureAwait(false);
+        }
+
         var link = this.vault.Device.FindLink(device) ?? throw new InvalidDataException("This device is not linked.");
         var changesBefore = Interlocked.Read(ref this.changes);
         var result = await new SyncConversation(this.vault, link, channel, this.appVersion).RunAsync(cancellation).ConfigureAwait(false);
 
         var now = this.time.GetUtcNow();
         this.vault.Device.UpdateLink(device, current => current with { Address = host ?? current.Address, AppVersion = result.AppVersion, LastSeen = now });
-        this.peers.AddOrUpdate(
-            device,
-            _ => new PeerPresence(now, now, changesBefore),
-            (_, known) => known with { SyncedAt = now, SyncedChanges = changesBefore });
+        this.NoteConversation(device, changesBefore);
         this.Synced?.Invoke(this, new SyncedEventArgs(device, result));
         if (result.HasNews)
         {
@@ -234,6 +239,30 @@ public sealed class SyncHub : IAsyncDisposable
         }
 
         return result;
+    }
+
+    private async Task<SyncResult> SayFarewellAsync(DismissedDevice dismissed, SecureChannel channel, CancellationToken cancellation)
+    {
+        this.NoteConversation(dismissed.Link.Device, Interlocked.Read(ref this.changes));
+        var result = new SyncResult(string.Empty, dismissed.Link.DeviceName, HasNews: false);
+        if (await new FarewellConversation(this.vault, dismissed, channel, this.appVersion).RunAsync(cancellation).ConfigureAwait(false))
+        {
+            this.vault.Device.Dismiss(dismissed with { IsErased = true });
+            this.CopyErased?.Invoke(this, new SyncedEventArgs(dismissed.Link.Device, result));
+        }
+
+        return result;
+    }
+
+    private IEnumerable<Link> LinksToDismissed() => this.vault.Device.Dismissed.Where(dismissed => !dismissed.IsErased).Select(dismissed => dismissed.Link);
+
+    private void NoteConversation(string device, long changesBefore)
+    {
+        var now = this.time.GetUtcNow();
+        this.peers.AddOrUpdate(
+            device,
+            _ => new PeerPresence(now, now, changesBefore),
+            (_, known) => known with { SyncedAt = now, SyncedChanges = changesBefore });
     }
 
     private async Task SendBeaconsAsync()
@@ -265,7 +294,7 @@ public sealed class SyncHub : IAsyncDisposable
             try
             {
                 var heard = await this.beacons.ReceiveAsync(this.stopping.Token).ConfigureAwait(false);
-                if (Beacon.Recognise(heard.Buffer, this.vault.Links) is var (link, port))
+                if (Beacon.Recognise(heard.Buffer, [.. this.vault.Links, .. this.LinksToDismissed()]) is var (link, port))
                 {
                     this.Greet(link.Device, heard.RemoteEndPoint.Address.ToString(), port);
                 }

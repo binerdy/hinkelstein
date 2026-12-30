@@ -39,6 +39,8 @@ internal sealed record VaultLock(
 
     public bool DescendsFrom(VaultLock other) => this.Ancestors.Contains(other.Version);
 
+    public bool Includes(string version) => this.Version == version || this.Ancestors.Contains(version);
+
     public KeyChain Open(string slotId, HybridEncryptionKey slotKey)
     {
         var slot = this.Slots.First(candidate => candidate.Id == slotId);

@@ -1,5 +1,6 @@
 ﻿using Hinkelstein.Core.Keys;
 using Hinkelstein.Core.Sharing;
+using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.Core.Syncing;
 
@@ -9,4 +10,5 @@ internal sealed record SyncGreeting(
     string DeviceName,
     IReadOnlyList<DatabaseInventory> Databases,
     IReadOnlyList<Invitation> Invitations,
-    VaultLock? VaultLock);
+    VaultLock? VaultLock,
+    Farewell? Farewell = null);

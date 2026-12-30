@@ -9,4 +9,5 @@ internal sealed record LocalDeviceState(
     string Name,
     IReadOnlyList<Link> Links,
     IReadOnlyList<string> Declined,
-    IReadOnlyDictionary<string, string> Owners);
+    IReadOnlyDictionary<string, string> Owners,
+    IReadOnlyList<DismissedDevice>? Dismissed = null);

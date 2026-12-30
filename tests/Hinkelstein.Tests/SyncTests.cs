@@ -1,6 +1,7 @@
 ﻿using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Syncing;
+using Hinkelstein.Core.Vaults;
 using Hinkelstein.Tests.Support;
 
 namespace Hinkelstein.Tests;
@@ -202,17 +203,110 @@ public sealed class SyncTests
         Assert.Throws<InvalidOperationException>(() => asterix.Open.Sharing.Share(shared.Id, obelix.Vault.DeviceId, confirmation));
     }
 
-    [Fact]
-    public async Task A_removed_device_of_mine_is_turned_away()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_removed_device_of_mine_deletes_its_copy_when_they_meet(bool isCaller)
     {
-        using var phone = await TestPerson.WithNewVault("Obelix");
-        phone.Open.Databases.Create("Private");
-        using var desktop = await Network.AddDeviceAsync(phone, "Desktop");
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        laptop.Open.Databases.Create("Private").Add(Mail);
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        laptop.Open.Devices.Remove(phone.Vault.DeviceId, await laptop.Confirm());
+        Assert.Equal(["Phone"], laptop.Open.Devices.StillWithCopy);
+        var isTold = false;
+        phone.Vault.Erased += (_, _) => isTold = true;
 
-        phone.Open.Devices.Remove(desktop.Vault.DeviceId, await phone.Confirm());
+        await (isCaller ? Network.MeetAsync(phone, laptop) : Network.MeetAsync(laptop, phone));
 
-        Assert.Empty(phone.Open.Devices.Mine);
-        await Assert.ThrowsAnyAsync<Exception>(() => Network.SyncAsync(desktop, phone).WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(isTold);
+        Assert.False(Directory.Exists(phone.Place.Folder));
+        Assert.Empty(laptop.Open.Devices.Mine);
+        Assert.Empty(laptop.Open.Devices.StillWithCopy);
+        await laptop.Reopen();
+        Assert.Empty(laptop.Vault.Device.Dismissed);
+        Assert.Equal("Mail", laptop.Open.Databases.All.Single().Entries.Single().Title);
+    }
+
+    [Fact]
+    public async Task Any_device_of_mine_passes_the_farewell_on_even_while_it_is_locked()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        using var tablet = await Network.AddDeviceAsync(laptop, "Tablet");
+        await Network.SyncAsync(laptop, phone);
+        await phone.Reopen();
+        laptop.Open.Devices.Remove(phone.Vault.DeviceId, await laptop.Confirm());
+        await Network.SyncAsync(laptop, tablet, refresh: false);
+        await tablet.Reopen();
+        tablet.Lock();
+        tablet.Vault = Vault.Load(tablet.Place);
+
+        await Network.MeetAsync(phone, tablet);
+
+        Assert.False(Vault.ExistsIn(phone.Place));
+    }
+
+    [Fact]
+    public async Task A_device_that_was_linked_again_ignores_an_old_farewell()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        using var tablet = await Network.AddDeviceAsync(laptop, "Tablet");
+        await Network.SyncAsync(laptop, phone);
+        await phone.Reopen();
+        laptop.Open.Devices.Remove(phone.Vault.DeviceId, await laptop.Confirm());
+        await Network.SyncAsync(laptop, tablet, refresh: false);
+        await tablet.Reopen();
+
+        await Network.LinkAsync(laptop, phone);
+        await Assert.ThrowsAnyAsync<Exception>(() => Network.MeetAsync(phone, tablet));
+        await Network.SyncAsync(phone, laptop, refresh: false);
+
+        Assert.True(Vault.ExistsIn(phone.Place));
+        Assert.Empty(laptop.Vault.Device.Dismissed);
+    }
+
+    [Fact]
+    public async Task Nobody_else_can_make_a_device_delete_its_copy()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        using var tablet = await Network.AddDeviceAsync(laptop, "Tablet");
+        using var friend = await TestPerson.WithNewVault("Asterix");
+        var genuine = Farewell.Sign(laptop.Open.Session.Person, phone.Vault.DeviceId, "new keys");
+
+        Assert.True(phone.Vault.MustObey(genuine));
+        Assert.False(tablet.Vault.MustObey(genuine));
+        Assert.False(phone.Vault.MustObey(genuine with { Keys = "other keys" }));
+        Assert.False(phone.Vault.MustObey(Farewell.Sign(friend.Open.Session.Person, phone.Vault.DeviceId, "new keys")));
+    }
+
+    [Fact]
+    public async Task A_removed_friend_keeps_their_own_vault()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        using var asterix = await TestPerson.WithNewVault("Asterix");
+        await Network.LinkAsync(obelix, asterix);
+
+        obelix.Open.Devices.Remove(asterix.Vault.DeviceId, await obelix.Confirm());
+
+        Assert.Empty(obelix.Vault.Device.Dismissed);
+        await Assert.ThrowsAnyAsync<Exception>(() => Network.MeetAsync(asterix, obelix));
+        Assert.True(Vault.ExistsIn(asterix.Place));
+    }
+
+    [Fact]
+    public async Task Two_devices_that_removed_each_other_both_keep_their_copy()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        laptop.Open.Devices.Remove(phone.Vault.DeviceId, await laptop.Confirm());
+        phone.Open.Devices.Remove(laptop.Vault.DeviceId, await phone.Confirm());
+
+        await Network.MeetAsync(phone, laptop);
+
+        Assert.True(Vault.ExistsIn(phone.Place));
+        Assert.True(Vault.ExistsIn(laptop.Place));
     }
 
     [Fact]
