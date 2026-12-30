@@ -39,4 +39,6 @@ For each release:
 
 You need [`gh`](https://cli.github.com), the Android build tools and your YubiKey.
 
-Is the Android key in Hinkelstein? Then add the title of its entry, for example `-AndroidKey "Hinkelstein Android key"`, and [no password or file is needed](Signing-for-programs). The release itself is always signed directly by the YubiKey, never through Hinkelstein: a hacked app must not be able to sign its own update.
+Hinkelstein must be running and hold the Android key [as a key pair](Signing-for-programs#prepare-the-key), loaded from `android.keystore`. The script finds it by its certificate, whatever the entry is called. If the app got signed with any other key, the script stops. To use the file and its password instead, add `-FromKeystore`.
+
+The release itself is always signed directly by the YubiKey, never through Hinkelstein: a hacked app must not be able to sign its own update.

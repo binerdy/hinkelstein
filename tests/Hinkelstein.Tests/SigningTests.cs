@@ -31,7 +31,11 @@ public sealed class SigningTests : IDisposable
 
     private Database Dev => this.obelix.Open.Databases.All.First(database => database.Name == "dev");
 
-    public void Dispose() => this.obelix.Dispose();
+    public void Dispose()
+    {
+        Token.OnlyCertificate = null;
+        this.obelix.Dispose();
+    }
 
     [Fact]
     public async Task An_RSA_key_signs_in_every_way_programs_use()
@@ -168,6 +172,37 @@ public sealed class SigningTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_can_ask_for_the_key_of_one_certificate()
+    {
+        this.AddKey(KeyPairKind.P256, "other");
+        var pair = this.AddKey(KeyPairKind.P256, "release");
+        var wanted = this.Dev.Entries.Single(entry => entry.Title == "release");
+        this.Dev.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "copy", PrivateKey = wanted.PrivateKey, Certificate = wanted.Certificate });
+        await using var agent = this.StartAgent(out _);
+        using var program = new SigningProgram();
+        Token.OnlyCertificate = Fingerprint(wanted.Certificate);
+
+        program.LogIn();
+        var key = Assert.Single(program.FindPrivateKeys());
+
+        using var verifier = ECDsa.Create();
+        verifier.ImportFromPem(pair.PublicKey);
+        Assert.True(verifier.VerifyData(Message, program.Sign(key, CurveSha256, Message).Signature, HashAlgorithmName.SHA256));
+    }
+
+    [Fact]
+    public async Task A_certificate_that_is_missing_brings_no_other_key()
+    {
+        this.AddKey(KeyPairKind.P256, "other");
+        await using var agent = this.StartAgent(out _);
+        using var program = new SigningProgram();
+        Token.OnlyCertificate = new string('0', 64);
+
+        Assert.Equal(ReturnValue.Ok, program.LogIn());
+        Assert.Empty(program.FindPrivateKeys());
+    }
+
+    [Fact]
     public void Without_the_app_a_program_finds_no_token()
     {
         Token.AgentName = $"hink-{Guid.NewGuid():N}";
@@ -215,6 +250,26 @@ public sealed class SigningTests : IDisposable
     }
 
     [Fact]
+    public async Task Java_sees_the_same_key_in_two_entries_or_only_the_one_it_asks_for()
+    {
+        this.AddKey(KeyPairKind.P256, "other");
+        this.AddKey(KeyPairKind.P256, "release");
+        var release = this.Dev.Entries.Single(entry => entry.Title == "release");
+        this.Dev.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "copy", PrivateKey = release.PrivateKey, Certificate = release.Certificate });
+        await using var agent = this.StartAgent(out _);
+        var (_, settings) = await this.PrepareJavaAsync();
+        var list = $"-list -keystore NONE -storetype PKCS11 -protected -providerClass sun.security.pkcs11.SunPKCS11 -providerArg {settings}";
+
+        var all = await RunAsync("keytool", list);
+        Token.OnlyCertificate = Fingerprint(release.Certificate);
+        var one = await RunAsync("keytool", list);
+
+        Assert.All(["other", "release", "copy"], title => Assert.Contains($"{title}, PrivateKeyEntry", all, StringComparison.Ordinal));
+        Assert.Contains("contains 1 entry", one, StringComparison.Ordinal);
+        Assert.DoesNotContain("other", one, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Android_apps_are_signed_through_the_native_library()
     {
         var tools = Path.Combine(Environment.GetEnvironmentVariable("ANDROID_HOME") ?? string.Empty, "build-tools");
@@ -239,11 +294,18 @@ public sealed class SigningTests : IDisposable
     {
         var start = new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true };
         start.Environment["HINKELSTEIN_SIGNING_AGENT"] = Token.AgentName;
+        start.Environment["HINKELSTEIN_SIGNING_CERTIFICATE"] = Token.OnlyCertificate;
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         var errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(40), TestContext.Current.CancellationToken);
         return await output + await errors;
+    }
+
+    private static string Fingerprint(string certificate)
+    {
+        using var read = X509Certificate2.CreateFromPem(certificate);
+        return read.GetCertHashString(HashAlgorithmName.SHA256);
     }
 
     private static byte[] PemContent(string pem)

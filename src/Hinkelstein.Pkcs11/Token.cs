@@ -1,4 +1,5 @@
-﻿using Hinkelstein.Core.Shell.Signing;
+﻿using System.Security.Cryptography;
+using Hinkelstein.Core.Shell.Signing;
 using Hinkelstein.Pkcs11.Native;
 using Hinkelstein.Pkcs11.Objects;
 
@@ -14,6 +15,9 @@ internal sealed class Token : IDisposable
 
     // Like SSH_AUTH_SOCK, for tests and for more than one Hinkelstein on a computer.
     public static string AgentName { get; set; } = Environment.GetEnvironmentVariable("HINKELSTEIN_SIGNING_AGENT") ?? SigningAgent.DefaultName;
+
+    // SHA-256 of the one certificate the program may see. Titles can change, and many programs cannot choose between keys.
+    public static string? OnlyCertificate { get; set; } = Environment.GetEnvironmentVariable("HINKELSTEIN_SIGNING_CERTIFICATE");
 
     public bool IsOpen => this.client is not null;
 
@@ -54,7 +58,7 @@ internal sealed class Token : IDisposable
 
         this.client = Ask(() => SigningClient.OpenAsync(HostProgram.CommandLine, AgentName, CancellationToken.None))
             ?? throw new Pkcs11Exception(ReturnValue.FunctionCanceled);
-        this.objects = [.. this.client.Keys.SelectMany(ObjectCatalog.Describe)];
+        this.objects = [.. Choose(this.client.Keys).SelectMany(ObjectCatalog.Describe)];
     }
 
     public void LogOut()
@@ -77,6 +81,12 @@ internal sealed class Token : IDisposable
     }
 
     public void Dispose() => this.CloseAllSessions();
+
+    private static IEnumerable<OfferedKey> Choose(IReadOnlyList<OfferedKey> keys) =>
+        string.IsNullOrEmpty(OnlyCertificate) ? keys : keys.Where(IsWanted).Take(1);
+
+    private static bool IsWanted(OfferedKey key) =>
+        Convert.ToHexString(SHA256.HashData(key.Certificates[0].Span)).Equals(OnlyCertificate!.Replace(":", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
 
     private static T Ask<T>(Func<Task<T>> question)
     {

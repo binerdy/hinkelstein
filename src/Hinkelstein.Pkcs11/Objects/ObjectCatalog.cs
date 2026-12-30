@@ -1,4 +1,5 @@
-﻿using Hinkelstein.Core.Shell.Signing;
+﻿using System.Text;
+using Hinkelstein.Core.Shell.Signing;
 using Org.BouncyCastle.Asn1;
 using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Crypto.Digests;
@@ -21,7 +22,9 @@ internal static class ObjectCatalog
     public static IEnumerable<TokenObject> Describe(OfferedKey offer)
     {
         var key = new SigningKey(offer);
-        var id = Identify(offer.PublicKey.Span);
+
+        // The entry counts too: Java shows only one of two keys with the same id.
+        var id = Identify([.. Encoding.UTF8.GetBytes(offer.Id), .. offer.PublicKey.Span]);
         var certificates = offer.Certificates.Select(certificate => new X509Certificate(certificate.ToArray())).ToList();
         yield return Describe(certificates[0], offer.Title).With(AttributeType.Id, id);
         foreach (var issuer in certificates.Skip(1))
@@ -95,11 +98,11 @@ internal static class ObjectCatalog
     private static byte[] ParametersOf(SubjectPublicKeyInfo info) =>
         (info.Algorithm.Parameters?.ToAsn1Object() ?? info.Algorithm.Algorithm).GetDerEncoded();
 
-    private static byte[] Identify(ReadOnlySpan<byte> publicKey)
+    private static byte[] Identify(ReadOnlySpan<byte> origin)
     {
         var digest = new Sha256Digest();
         var hash = new byte[digest.GetDigestSize()];
-        digest.BlockUpdate(publicKey);
+        digest.BlockUpdate(origin);
         digest.DoFinal(hash);
         return hash[..IdLength];
     }
