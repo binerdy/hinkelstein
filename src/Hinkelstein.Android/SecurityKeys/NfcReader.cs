@@ -8,6 +8,9 @@ internal sealed class NfcReader
 {
     private const NfcReaderFlags YubiKeys = NfcReaderFlags.NfcA | NfcReaderFlags.NfcB | NfcReaderFlags.SkipNdefCheck;
 
+    // After the lock screen, Android can refuse the first request without a word. Repeating one that already holds changes nothing.
+    private static readonly TimeSpan Repetition = TimeSpan.FromSeconds(1);
+
     private readonly Lock gate = new();
     private readonly Foreground foreground;
     private readonly CardReceiver receiver;
@@ -19,6 +22,7 @@ internal sealed class NfcReader
         this.foreground = foreground;
         this.receiver = new CardReceiver(this.Receive);
         foreground.Resumed += (_, _) => this.Listen();
+        foreground.Focused += (_, _) => this.Listen();
     }
 
     public async Task<IKeyConnection> WaitAsync(CancellationToken cancellation)
@@ -36,7 +40,7 @@ internal sealed class NfcReader
 
         try
         {
-            return new NfcConnection(await found.Task.WaitAsync(cancellation));
+            return new NfcConnection(await this.ListenUntilAsync(found.Task, cancellation));
         }
         finally
         {
@@ -47,9 +51,20 @@ internal sealed class NfcReader
         }
     }
 
+    private async Task<IsoDep> ListenUntilAsync(Task<IsoDep> found, CancellationToken cancellation)
+    {
+        do
+        {
+            cancellation.ThrowIfCancellationRequested();
+            this.Listen();
+        }
+        while (await Task.WhenAny(found, Task.Delay(Repetition, cancellation)) != found);
+        return await found;
+    }
+
     private void Listen()
     {
-        if (this.foreground.Activity is { } activity)
+        if (this.foreground.Activity is { IsDestroyed: false } activity)
         {
             NfcAdapter.GetDefaultAdapter(activity)?.EnableReaderMode(activity, this.receiver, YubiKeys, null);
         }

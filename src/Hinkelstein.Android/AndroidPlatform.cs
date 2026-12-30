@@ -13,12 +13,13 @@ namespace Hinkelstein.Android;
 internal sealed class AndroidPlatform : IPlatform
 {
     private readonly Application application;
-    private readonly Foreground foreground = new();
+    private readonly Foreground foreground;
     private readonly NfcReader nfc;
 
-    public AndroidPlatform(Application application)
+    public AndroidPlatform(Application application, Foreground foreground)
     {
         this.application = application;
+        this.foreground = foreground;
         this.nfc = new NfcReader(this.foreground);
         this.Updater = new AndroidUpdater(application);
         application.RegisterActivityLifecycleCallbacks(this.foreground);
