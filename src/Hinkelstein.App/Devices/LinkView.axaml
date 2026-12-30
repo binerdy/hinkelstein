@@ -13,7 +13,8 @@
           <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
-      <Border Classes="card" IsVisible="{Binding HasCode}">
+      <Button Command="{Binding ShowEarlyCommand}" Content="{f:Text link.early}" IsVisible="{Binding IsHeldBack}" HorizontalAlignment="Stretch" />
+      <Border Classes="card" IsVisible="{Binding ShowsCode}">
         <StackPanel Spacing="12">
           <f:QrCode Text="{Binding Code}" Width="280" Height="280" HorizontalAlignment="Center" />
           <Button Command="{Binding UseInternetCommand}" Content="{f:Text sync.useInternet}" IsVisible="{Binding CanOpenTunnel}" HorizontalAlignment="Stretch" />

@@ -9,7 +9,7 @@ using Hinkelstein.Core.Syncing;
 
 namespace Hinkelstein.App.Devices;
 
-// Shows the code at once for the same network. The way through the internet follows, and with it the same code works from anywhere.
+// While the way through the internet opens, the code waits: scanned too early, it would lead nowhere from another network.
 public sealed partial class LinkPage : Page, IDisposable
 {
     private readonly Workspace workspace;
@@ -37,22 +37,33 @@ public sealed partial class LinkPage : Page, IDisposable
     public override bool IsWaiting => this.HasCode;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCode))]
+    [NotifyPropertyChangedFor(nameof(HasCode), nameof(ShowsCode))]
     public partial string Code { get; private set; } = string.Empty;
 
     public bool HasCode => this.Code.Length > 0;
 
+    public bool ShowsCode => this.HasCode && !this.IsHeldBack;
+
+    public bool IsHeldBack => this.State == LinkState.Opening && !this.IsEarly;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew))]
-    public partial LinkState State { get; private set; }
+    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew), nameof(ShowsCode), nameof(IsHeldBack))]
+    public partial LinkState State { get; internal set; }
 
-    public string Status => Texts.Format($"link.{this.State}", this.device?.Name);
+    public string Status => Texts.Format($"link.{this.Text}", this.device?.Name);
 
-    public string Detail => Texts.Get($"link.{this.State}Help");
+    public string Detail => Texts.Get($"link.{this.Text}Help");
 
     public bool CanOpenTunnel => this.State == LinkState.Near && TunnelDesk.IsPossibleHere;
 
     public bool CanRenew => this.State is LinkState.Expired or LinkState.Failed;
+
+    // The user knows that both devices are in the same network and does not want to wait.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(ShowsCode), nameof(IsHeldBack))]
+    private partial bool IsEarly { get; set; }
+
+    private string Text => this.State == LinkState.Opening && this.IsEarly ? "Early" : $"{this.State}";
 
     public override void Leave() => this.Dispose();
 
@@ -80,6 +91,7 @@ public sealed partial class LinkPage : Page, IDisposable
         var linking = this.LinkAsync(shown);
         this.Code = shown.Code;
         this.State = LinkState.Near;
+        this.IsEarly = false;
         if (await this.workspace.Tunnels.FindAsync(this.left) is { } program && this.offer == shown)
         {
             await this.OpenTunnelAsync(shown, program);
@@ -96,6 +108,9 @@ public sealed partial class LinkPage : Page, IDisposable
             await this.OpenTunnelAsync(shown, program);
         }
     }
+
+    [RelayCommand]
+    private void ShowEarly() => this.IsEarly = true;
 
     [RelayCommand]
     private async Task CopyCodeAsync()

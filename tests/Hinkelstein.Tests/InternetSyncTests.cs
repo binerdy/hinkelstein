@@ -207,6 +207,24 @@ public sealed class InternetSyncTests
         Assert.False((await visit.SyncAsync(default)).HasNews);
     }
 
+    [Fact]
+    public async Task A_new_device_is_linked_through_a_real_tunnel()
+    {
+        var program = Environment.GetEnvironmentVariable("HINKELSTEIN_CLOUDFLARED");
+        Assert.SkipUnless(File.Exists(program), "Set HINKELSTEIN_CLOUDFLARED to the cloudflared program to go through the internet.");
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        await using var hub = new SyncHub(laptop.Vault, "1");
+        using var offer = new LinkOffer(laptop.Open, hub);
+        using var phone = TestPerson.WithoutVault(laptop.YubiKey);
+        using var http = new HttpClient();
+        var accepting = offer.AcceptAsync(new Network.Agreeing(), default);
+        await offer.OpenTunnelAsync(new TunnelProgram(Path.GetDirectoryName(program)!, _ => true), http, default);
+
+        phone.Vault = await LinkScan.JoinAsync((LinkCode.Parse(offer.Code)! with { Addresses = [] }).Print(), phone.Place, "Phone", new Network.Agreeing(), default);
+
+        Assert.Equal("Phone", (await accepting).Name);
+    }
+
     // Stands in for Cloudflare: whatever arrives here goes on inside a web connection.
     private sealed class WebWay : IDisposable
     {
