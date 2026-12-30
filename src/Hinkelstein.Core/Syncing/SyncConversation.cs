@@ -18,6 +18,12 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
         await channel.SendAsync(JsonSerializer.SerializeToUtf8Bytes(this.Greet(), SyncJson.Default.SyncGreeting), cancellation).ConfigureAwait(false);
         var greeting = JsonSerializer.Deserialize(await channel.ReceiveAsync(cancellation).ConfigureAwait(false), SyncJson.Default.SyncGreeting)
             ?? throw new InvalidDataException("The other device did not say hello.");
+        if (greeting.Farewell is { } farewell)
+        {
+            await this.ObeyAsync(farewell, cancellation).ConfigureAwait(false);
+            return new SyncResult(greeting.AppVersion, greeting.DeviceName, HasNews: false);
+        }
+
         var hasNews = this.Welcome(greeting);
 
         // Both directions at once; taking turns would block as soon as both have much to say.
@@ -25,6 +31,24 @@ internal sealed class SyncConversation(Vault vault, Link peer, SecureChannel cha
         var receiving = this.ReceiveAsync(cancellation);
         await Task.WhenAll(sending, receiving).ConfigureAwait(false);
         return new SyncResult(greeting.AppVersion, greeting.DeviceName, hasNews || await receiving.ConfigureAwait(false));
+    }
+
+    private async Task ObeyAsync(Farewell farewell, CancellationToken cancellation)
+    {
+        if (!this.IsMyDevice || !vault.MustObey(farewell))
+        {
+            throw new InvalidDataException("This farewell is not meant for this device or outdated.");
+        }
+
+        vault.Erase();
+        try
+        {
+            await this.SendAsync(new SyncMessage.Erased(), cancellation).ConfigureAwait(false);
+        }
+        finally
+        {
+            vault.NoteErased();
+        }
     }
 
     private SyncGreeting Greet() =>

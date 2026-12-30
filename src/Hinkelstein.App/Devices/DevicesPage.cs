@@ -17,12 +17,16 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
     [NotifyPropertyChangedFor(nameof(HasNoFriends))]
     public partial IReadOnlyList<DeviceRow> Friends { get; private set; } = [];
 
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Leaving { get; private set; } = [];
+
     public bool HasNoFriends => this.Friends.Count == 0;
 
     public override void Refresh()
     {
         var devices = workspace.Open.Devices;
         this.Mine = [this.Describe(devices.ThisDevice, isThisDevice: true), .. devices.Mine.Select(device => this.Describe(device, isThisDevice: false))];
+        this.Leaving = [.. devices.StillWithCopy.Select(name => Texts.Format("device.leaving", name))];
         this.Friends = [.. devices.OfFriends.Select(device => this.Describe(device, isThisDevice: false))];
     }
 

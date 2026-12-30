@@ -222,6 +222,70 @@ public sealed class AppTests : IDisposable
         Assert.False(laptop.IsOpen);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_removed_device_is_listed_until_it_connects(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        await using var laptop = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey));
+        await AddPhoneAsync(laptop, new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey), yubiKey, _ => { });
+        var devices = new DevicesPage(laptop);
+        laptop.Navigator.Start(devices);
+        devices.Refresh();
+
+        var removing = devices.RemoveCommand.ExecuteAsync(devices.Mine[1]);
+        var question = await QuestionAsync(laptop);
+        ShowOnBothScreens(language, "24-remove", laptop, laptop);
+        question.Yes();
+        await removing;
+
+        Assert.Single(devices.Mine);
+        Assert.Equal([Texts.Format("device.leaving", "Phone")], devices.Leaving);
+        ShowOnBothScreens(language, "25-leaving", laptop, laptop);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_removed_device_deletes_its_copy_and_both_devices_say_so(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        await using var laptop = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey));
+        var phonePlatform = new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey);
+        await AddPhoneAsync(laptop, phonePlatform, yubiKey, database => database.Add(new EntryDraft { Title = "Mail", Password = "granite" }));
+        await using var phone = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        phone.Start();
+        await Assert.IsType<LockedPage>(phone.Navigator.Current).UnlockCommand.ExecuteAsync(null);
+        var phoneId = phone.Door!.Vault.DeviceId;
+        var port = phone.Sync!.Port;
+        var devices = new DevicesPage(laptop);
+        laptop.Navigator.Start(devices);
+        devices.Refresh();
+
+        var removing = devices.RemoveCommand.ExecuteAsync(devices.Mine[1]);
+        (await QuestionAsync(laptop)).Yes();
+        await removing;
+
+        // Fails if the two have found each other already, which is just as good.
+        await Task.WhenAny(laptop.Sync!.SyncWithAsync(phoneId, "127.0.0.1", port, default));
+        var told = await QuestionAsync(phone);
+        await UntilAsync(() => devices.Leaving.Count == 0 && laptop.Activity.HasNotice);
+
+        Assert.Equal(Texts.Get("device.wasRemoved"), told.Title);
+        Assert.Equal(Texts.Format("device.erased", "Phone"), laptop.Activity.Notice);
+        Assert.IsType<WelcomePage>(phone.Navigator.Current);
+        Assert.False(phone.IsOpen);
+        Assert.False(Directory.Exists(phone.Place.Folder));
+        ShowOnBothScreens(language, "26-removed", laptop, phone);
+        told.No();
+        await using var restarted = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
+        restarted.Start();
+        Assert.IsType<WelcomePage>(restarted.Navigator.Current);
+    });
+
     [Fact]
     public Task A_password_can_be_copied_from_the_list_unless_it_may_only_be_used() => Run(async () =>
     {

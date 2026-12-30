@@ -23,6 +23,9 @@ public sealed class Vault : IDisposable
         this.Lock = vaultLock;
     }
 
+    // Another device of mine removed this one. The copy is gone, and whoever still holds the vault has to let go.
+    public event EventHandler? Erased;
+
     public string Id => this.Lock.Vault;
 
     public string DeviceId => this.Device.Identity.Id;
@@ -47,6 +50,17 @@ public sealed class Vault : IDisposable
     public static bool ExistsIn(VaultPlace place) => File.Exists(place.LockPath) && File.Exists(place.DevicePath);
 
     public static Vault Load(VaultPlace place) => new(place, LocalDevice.Load(place), ReadLock(place.LockPath)!);
+
+    // The keys go first: without them, whatever a crash leaves behind can never be read.
+    public static void DeleteFrom(VaultPlace place)
+    {
+        if (Directory.Exists(place.Folder))
+        {
+            File.Delete(place.LockPath);
+            File.Delete(place.PendingLockPath);
+            Directory.Delete(place.Folder, recursive: true);
+        }
+    }
 
     public static async Task<NewVault> CreateAsync(VaultPlace place, string deviceName, string keyName, ISecurityKey securityKey, CancellationToken cancellation)
     {
@@ -155,6 +169,26 @@ public sealed class Vault : IDisposable
 
         SafeFile.Replace(this.Place.PendingLockPath, JsonSerializer.SerializeToUtf8Bytes(received, KeysJson.Default.VaultLock));
     }
+
+    internal bool MustObey(Farewell farewell) =>
+        farewell.IsFor(this.Device.Identity.Certificate)
+        && !this.Lock.Includes(farewell.Keys)
+        && ReadLock(this.Place.PendingLockPath)?.Includes(farewell.Keys) != true;
+
+    internal void Erase()
+    {
+        this.Device.Forget();
+        try
+        {
+            DeleteFrom(this.Place);
+        }
+        catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && !File.Exists(this.Place.LockPath))
+        {
+            // Somebody still reads a database. Without the keys it is worthless, and the app cleans up after closing the vault.
+        }
+    }
+
+    internal void NoteErased() => this.Erased?.Invoke(this, EventArgs.Empty);
 
     internal async Task<OpenedLock> OpenLockAsync(IVaultOpener opener, CancellationToken cancellation)
     {

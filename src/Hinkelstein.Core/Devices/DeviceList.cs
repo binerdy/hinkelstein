@@ -2,6 +2,7 @@
 using Hinkelstein.Core.Foundation.Cryptography;
 using Hinkelstein.Core.Foundation.Identity;
 using Hinkelstein.Core.Foundation.Networking;
+using Hinkelstein.Core.Keys;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Vaults;
 
@@ -22,6 +23,9 @@ public sealed class DeviceList
     public IReadOnlyList<LinkedDevice> Mine => [.. this.Linked.Where(device => device.IsMine)];
 
     public IReadOnlyList<LinkedDevice> OfFriends => [.. this.Linked.Where(device => !device.IsMine)];
+
+    // Removed devices of mine that have not deleted their copy yet, as far as this device knows.
+    public IReadOnlyList<string> StillWithCopy => [.. this.session.Device.Dismissed.Where(dismissed => !dismissed.IsErased).Select(dismissed => dismissed.Link.DeviceName)];
 
     private string Me => this.session.Own.Identity.Id;
 
@@ -46,7 +50,7 @@ public sealed class DeviceList
         this.UpdateLinks();
     }
 
-    // A lost device keeps its encrypted copy, so everything written from now on uses keys it never sees.
+    // The device deletes its copy when it meets one of mine. A lost one may never do so, so everything written from now on uses keys it never sees.
     public void Remove(string device, Confirmation confirmation)
     {
         confirmation.Use();
@@ -56,7 +60,8 @@ public sealed class DeviceList
             this.session.ReplaceLock(this.session.Vault.Lock.Slots, withNewKey: true);
         }
 
-        this.Change(device, known => known with { IsRemoved = true });
+        var farewell = isMine ? Farewell.Sign(this.session.Person, device, this.session.Vault.Lock.Version) : null;
+        this.Change(device, known => known with { IsRemoved = true, Farewell = farewell });
         foreach (var database in this.session.Databases.Where(database => database.IsMine))
         {
             var member = database.Members.Current.FirstOrDefault(member => member.Device == device);
@@ -90,6 +95,18 @@ public sealed class DeviceList
         return this.Linked.First(device => device.Id == certificate.Device);
     }
 
+    internal LinkWelcome Welcome(Certificate other) =>
+        new(IsAgreed: true, VaultLock: other.Person == this.session.Person.Id ? this.session.Vault.Lock : null);
+
+    // At once and not with the first sync: with these keys, a removed device that is linked again no longer obeys an old farewell.
+    internal void TakeOver(VaultLock? vaultLock)
+    {
+        if (vaultLock is not null)
+        {
+            this.session.Vault.ReceiveLock(vaultLock);
+        }
+    }
+
     internal void UpdateLinks()
     {
         foreach (var device in this.session.Keyring.Devices.Where(device => device.Certificate.Device != this.Me).ToList())
@@ -99,7 +116,7 @@ public sealed class DeviceList
             var link = this.session.Device.FindLink(id) ?? (isMine ? this.LinkToOwnDevice(device) : null);
             if (device.IsRemoved)
             {
-                this.session.Device.RemoveLink(id);
+                this.Dismiss(device, link);
             }
             else if (link is not null)
             {
@@ -115,6 +132,25 @@ public sealed class DeviceList
     private static bool MayHave(Database database, KeyringDevice friend) =>
         database.Owner == friend.Certificate.Person
         || database.Members.Current.Any(member => member.Device == friend.Certificate.Device);
+
+    private void Dismiss(KeyringDevice device, Link? link)
+    {
+        var id = device.Certificate.Device;
+        var known = this.session.Device.FindDismissed(id);
+        if (known?.IsErased == true && device.Farewell is not null)
+        {
+            this.Change(id, removed => removed with { Farewell = null });
+            this.session.Device.RemoveLink(id);
+        }
+        else if (device.Farewell is null || link is null)
+        {
+            this.session.Device.RemoveLink(id);
+        }
+        else if (known is null)
+        {
+            this.session.Device.Dismiss(new DismissedDevice(link with { DeviceName = device.Name, Databases = [] }, device.Farewell));
+        }
+    }
 
     private List<string> DatabasesForOwn(KeyringDevice device) =>
         [this.session.Vault.Id, .. this.session.Keyring.Databases

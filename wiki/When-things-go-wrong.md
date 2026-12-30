@@ -21,7 +21,7 @@ Then nobody can open the vault. Not you, not us. There is no back door. Please c
 ## I lost my phone or my computer
 
 1. On another device: **Devices → Remove**.
-2. That is all. The vault on it is encrypted, and it opens only with your YubiKey.
+2. That is all. The vault on it is encrypted, and it opens only with your YubiKey. Should the device ever connect to yours again, it deletes its copy.
 
 ## My only device is broken
 
