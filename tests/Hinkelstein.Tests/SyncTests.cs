@@ -216,6 +216,24 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public async Task A_removed_device_of_mine_can_be_linked_again()
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        laptop.Open.Databases.Create("Private").Add(Mail);
+        using var phone = await Network.AddDeviceAsync(laptop, "Phone");
+        laptop.Open.Devices.Remove(phone.Vault.DeviceId, await laptop.Confirm());
+        laptop.Open.Databases.Create("Later");
+
+        await Network.LinkAsync(laptop, phone);
+        await Network.SyncAsync(phone, laptop);
+        await phone.Reopen();
+        await Network.SyncAsync(phone, laptop);
+        await phone.Reopen();
+
+        Assert.Equal(["Later", "Private"], phone.Open.Databases.All.Select(database => database.Name).Order());
+    }
+
+    [Fact]
     public async Task A_key_added_on_one_device_and_another_on_the_other_both_survive()
     {
         using var phone = await TestPerson.WithNewVault("Obelix");
