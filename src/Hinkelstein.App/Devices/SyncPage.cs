@@ -21,7 +21,6 @@ public sealed partial class SyncPage : Page, IDisposable
     private readonly CancellationToken left;
     private readonly Dictionary<string, DateTimeOffset> syncedAt = [];
     private SyncInvitation? invitation;
-    private bool isOpening;
     private bool isUnreachable;
 
     public SyncPage(Workspace workspace, SyncHub hub)
@@ -30,6 +29,7 @@ public sealed partial class SyncPage : Page, IDisposable
         this.hub = hub;
         this.left = this.leaving.Token;
         this.Conflicts = new ConflictList(workspace);
+        this.Estimate = new OpeningEstimate(workspace.Place.Time);
         hub.Synced += this.NoteSync;
     }
 
@@ -39,6 +39,8 @@ public sealed partial class SyncPage : Page, IDisposable
     public override TimeSpan? Patience => TimeSpan.FromMinutes(20);
 
     public ConflictList Conflicts { get; }
+
+    public OpeningEstimate Estimate { get; }
 
     public bool CanScan => this.workspace.Platform.CanScanCodes;
 
@@ -56,6 +58,9 @@ public sealed partial class SyncPage : Page, IDisposable
 
     [ObservableProperty]
     public partial bool IsConnected { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsOpening { get; private set; }
 
     // The code leads only through the own network, but a tunnel could still be opened.
     [ObservableProperty]
@@ -88,13 +93,14 @@ public sealed partial class SyncPage : Page, IDisposable
         }
 
         this.leaving.Dispose();
+        this.Estimate.Stop();
         this.invitation?.Dispose();
     }
 
     [RelayCommand]
     private async Task InviteAsync()
     {
-        this.isOpening = true;
+        this.IsOpening = true;
         this.Code = string.Empty;
         this.ShowState();
         var opening = this.invitation ??= new SyncInvitation(this.hub, this.workspace.Door!.Vault);
@@ -104,7 +110,7 @@ public sealed partial class SyncPage : Page, IDisposable
             return;
         }
 
-        this.isOpening = false;
+        this.IsOpening = false;
         this.CanOpenTunnel = !hasTunnel && TunnelDesk.IsPossibleHere;
         this.Code = opening.Code;
         this.ShowState();
@@ -141,9 +147,15 @@ public sealed partial class SyncPage : Page, IDisposable
     private async Task<bool> OpenTunnelAsync(SyncInvitation from)
     {
         TunnelProgram? program = null;
-        return await TunnelDesk.TryAsync(async () => program = await this.workspace.Tunnels.PrepareAsync(this.left))
-            && program is not null
-            && await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
+        if (!await TunnelDesk.TryAsync(async () => program = await this.workspace.Tunnels.PrepareAsync(this.left)) || program is null || this.left.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        this.Estimate.Start();
+        var isOpen = await TunnelDesk.TryAsync(() => from.OpenTunnelAsync(program, this.workspace.Tunnels.Http, this.left));
+        this.Estimate.Stop();
+        return isOpen;
     }
 
     private void Visit(string text)
@@ -167,7 +179,7 @@ public sealed partial class SyncPage : Page, IDisposable
 
         this.invitation?.Dispose();
         this.invitation = null;
-        this.isOpening = false;
+        this.IsOpening = false;
         this.Code = string.Empty;
         this.CanOpenTunnel = false;
         this.IsVisiting = true;
@@ -230,7 +242,7 @@ public sealed partial class SyncPage : Page, IDisposable
         return Texts.Get(isUpToDate ? "sync.same" : "sync.running");
     }
 
-    private string DescribeWaiting() => Texts.Get((this.isOpening, this.IsVisiting, this.isUnreachable) switch
+    private string DescribeWaiting() => Texts.Get((this.IsOpening, this.IsVisiting, this.isUnreachable) switch
     {
         (true, _, _) => "sync.opening",
         (_, true, true) => "sync.unreachable",
@@ -238,7 +250,7 @@ public sealed partial class SyncPage : Page, IDisposable
         _ => "sync.waiting",
     });
 
-    private string DescribeNextStep() => Texts.Get((this.isOpening, this.IsVisiting, this.HasCode) switch
+    private string DescribeNextStep() => Texts.Get((this.IsOpening, this.IsVisiting, this.HasCode) switch
     {
         (true, _, _) => "sync.openingHelp",
         (_, true, _) => "sync.searchingHelp",

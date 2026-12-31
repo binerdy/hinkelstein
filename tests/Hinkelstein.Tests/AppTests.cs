@@ -151,11 +151,14 @@ public sealed class AppTests : IDisposable
         var opening = devices.SyncNowCommand.ExecuteAsync(null);
         if (TunnelRelease.BuiltIn is not null)
         {
-            (await QuestionAsync(laptop)).No();
+            var question = await QuestionAsync(laptop);
+            Assert.True(Assert.IsType<SyncPage>(laptop.Navigator.Current).IsOpening);
+            question.No();
         }
 
         await opening;
         var shown = Assert.IsType<SyncPage>(laptop.Navigator.Current);
+        Assert.False(shown.IsOpening);
         phonePlatform.CodeInSight = shown.Code;
         var phoneDevices = new DevicesPage(phone);
         phone.Navigator.Start(phoneDevices);
@@ -195,12 +198,15 @@ public sealed class AppTests : IDisposable
         var page = Assert.IsType<LinkPage>(laptop.Navigator.Current);
         ShowOnBothScreens(language, "19-link", laptop, laptop);
         page.State = LinkState.Opening;
+        Assert.True(page.IsOpening);
         Assert.False(page.ShowsCode);
+        await UntilAsync(() => page.Estimate.Percent > 0);
         ShowOnBothScreens(language, "19-link-opening", laptop, laptop);
         page.ShowEarlyCommand.Execute(null);
         Assert.True(page.ShowsCode);
         ShowOnBothScreens(language, "19-link-early", laptop, laptop);
         page.State = LinkState.Anywhere;
+        Assert.False(page.IsOpening);
         Assert.True(page.ShowsCode);
         laptopPlatform.LeaveApp();
         Assert.True(laptop.IsOpen);
@@ -285,6 +291,17 @@ public sealed class AppTests : IDisposable
         restarted.Start();
         Assert.IsType<WelcomePage>(restarted.Navigator.Current);
     });
+
+    [Fact]
+    public void The_estimate_keeps_rising_but_never_claims_to_be_finished()
+    {
+        int[] percents = [.. Enumerable.Range(0, 600).Select(seconds => OpeningEstimate.PercentAfter(TimeSpan.FromSeconds(seconds)))];
+
+        Assert.Equal(0, percents[0]);
+        Assert.InRange(percents[60], 60, 80);
+        Assert.Equal(percents.Order(), percents);
+        Assert.All(percents, percent => Assert.InRange(percent, 0, 95));
+    }
 
     [Fact]
     public Task A_password_can_be_copied_from_the_list_unless_it_may_only_be_used() => Run(async () =>

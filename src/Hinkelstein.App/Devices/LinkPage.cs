@@ -23,6 +23,7 @@ public sealed partial class LinkPage : Page, IDisposable
     {
         this.workspace = workspace;
         this.left = this.leaving.Token;
+        this.Estimate = new OpeningEstimate(workspace.Place.Time);
         if (workspace.Sync is { } hub)
         {
             hub.Synced += this.NoteSync;
@@ -44,10 +45,14 @@ public sealed partial class LinkPage : Page, IDisposable
 
     public bool ShowsCode => this.HasCode && !this.IsHeldBack;
 
-    public bool IsHeldBack => this.State == LinkState.Opening && !this.IsEarly;
+    public OpeningEstimate Estimate { get; }
+
+    public bool IsOpening => this.State == LinkState.Opening;
+
+    public bool IsHeldBack => this.IsOpening && !this.IsEarly;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew), nameof(ShowsCode), nameof(IsHeldBack))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(CanOpenTunnel), nameof(CanRenew), nameof(ShowsCode), nameof(IsOpening), nameof(IsHeldBack))]
     public partial LinkState State { get; internal set; }
 
     public string Status => Texts.Format($"link.{this.Text}", this.device?.Name);
@@ -63,7 +68,7 @@ public sealed partial class LinkPage : Page, IDisposable
     [NotifyPropertyChangedFor(nameof(Status), nameof(Detail), nameof(ShowsCode), nameof(IsHeldBack))]
     private partial bool IsEarly { get; set; }
 
-    private string Text => this.State == LinkState.Opening && this.IsEarly ? "Early" : $"{this.State}";
+    private string Text => this.IsOpening && this.IsEarly ? "Early" : $"{this.State}";
 
     public override void Leave() => this.Dispose();
 
@@ -80,6 +85,7 @@ public sealed partial class LinkPage : Page, IDisposable
         }
 
         this.leaving.Dispose();
+        this.Estimate.Stop();
         this.offer?.Dispose();
     }
 
@@ -117,6 +123,18 @@ public sealed partial class LinkPage : Page, IDisposable
     {
         await this.workspace.Clipboard.CopyAsync(this.Code);
         this.workspace.Activity.Tell(Texts.Get("link.copied"));
+    }
+
+    partial void OnStateChanged(LinkState value)
+    {
+        if (value == LinkState.Opening)
+        {
+            this.Estimate.Start();
+        }
+        else
+        {
+            this.Estimate.Stop();
+        }
     }
 
     private async Task OpenTunnelAsync(LinkOffer shown, TunnelProgram program)
