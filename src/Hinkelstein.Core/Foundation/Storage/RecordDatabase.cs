@@ -44,7 +44,7 @@ internal sealed class RecordDatabase : IDisposable
 
         var current = this.Book.Find(kind, record);
         var writes = fields
-            .Where(field => current is null || current[field.Field] != field.Value || current.Fields[field.Field].HasConflict)
+            .Where(field => current is null || current[field.Field] != field.Value || current.Fields.GetValueOrDefault(field.Field)?.HasConflict == true)
             .ToDictionary(
                 field => field.Field,
                 field => new FieldWrite(field.Value, [.. current?.Fields.GetValueOrDefault(field.Field)?.Heads.Select(head => head.Stamp) ?? []]));
