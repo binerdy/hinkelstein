@@ -24,6 +24,22 @@ A password manager without a server. Only your YubiKey opens it, and it is ready
 Download the file for your system from the [releases](https://github.com/binerdy/hinkelstein/releases): Android, Windows (x64)
 or Linux (x64). You need a YubiKey 5 or newer, better two.
 
+## Roadmap
+
+**Next**
+- iPhone app
+- macOS release with the YubiKey
+- Android app in the Google Play Store
+- A review by an independent security expert
+
+**Later**
+- Security keys of other makers, such as Token2. Hinkelstein already speaks the open standard FIDO2, so this needs testing, not a new way in for each key.
+
+**Being examined first**
+- The security chip of an Android phone as an option, off by default. It comes only if it is secure enough.
+
+Until then, only a YubiKey opens the vault. What is left out on purpose: [Limits](https://github.com/binerdy/hinkelstein/wiki/Limits#not-planned).
+
 ## Build
 
 You need the .NET SDK from [global.json](global.json). On Windows, run the scripts in Git Bash.
