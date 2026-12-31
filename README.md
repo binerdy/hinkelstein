@@ -27,6 +27,8 @@ or Linux (x64). You need a YubiKey 5 or newer, better two.
 ## Roadmap
 
 **Next**
+- Choose what to import: see everything in the file as a list and tick the entries you want
+- Import from `pass` and `gopass`
 - iPhone app
 - macOS release with the YubiKey
 - Android app in the Google Play Store
