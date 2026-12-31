@@ -5,4 +5,7 @@ public enum ImportProblem
     UnknownFormat,
     WrongPassword,
     Encrypted,
+    NoPasswordStore,
+    AgePasswordStore,
+    NoGnuPG,
 }

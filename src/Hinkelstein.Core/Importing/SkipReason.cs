@@ -5,4 +5,5 @@ public enum SkipReason
     OneTimeCode,
     Passkey,
     UnknownKind,
+    OtherKey,
 }

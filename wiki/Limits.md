@@ -16,7 +16,7 @@ What Hinkelstein cannot do, so you can decide for yourself.
 ## Not planned
 
 - **No TOTP codes.** Password and second factor in the same place is only one factor. Register your YubiKey with the website instead.
-- **No fingerprint, no face, no PIN of the phone.**
+- **No fingerprint, no face, no PIN of the phone.** Whether the security chip of a phone could be an option one day is [being examined](https://github.com/binerdy/hinkelstein#roadmap).
 - **No readable export.**
 - **No server.** Nobody can reset anything for you.
 

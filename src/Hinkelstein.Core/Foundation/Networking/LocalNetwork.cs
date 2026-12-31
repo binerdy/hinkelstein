@@ -9,7 +9,7 @@ internal static class LocalNetwork
     public static IReadOnlyList<UnicastIPAddressInformation> Interfaces =>
         [.. NetworkInterface.GetAllNetworkInterfaces()
             .Where(network => network.OperationalStatus == OperationalStatus.Up && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .OrderByDescending(network => network.GetIPProperties().GatewayAddresses.Count)
+            .OrderByDescending(CountGateways)
             .SelectMany(network => network.GetIPProperties().UnicastAddresses)
             .Where(address => address.Address.AddressFamily == AddressFamily.InterNetwork)];
 
@@ -17,6 +17,9 @@ internal static class LocalNetwork
 
     public static IReadOnlyList<IPAddress> BroadcastAddresses =>
         [.. Interfaces.Select(network => BroadcastOf(network.Address, network.IPv4Mask)).Distinct()];
+
+    // Android does not tell.
+    private static int CountGateways(NetworkInterface network) => OperatingSystem.IsAndroid() ? 0 : network.GetIPProperties().GatewayAddresses.Count;
 
     private static IPAddress BroadcastOf(IPAddress address, IPAddress mask) =>
         new([.. address.GetAddressBytes().Zip(mask.GetAddressBytes(), (part, network) => (byte)(part | ~network))]);

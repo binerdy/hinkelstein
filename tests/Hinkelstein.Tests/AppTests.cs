@@ -626,6 +626,98 @@ public sealed class AppTests : IDisposable
     [Theory]
     [InlineData("en")]
     [InlineData("de")]
+    public Task Only_the_ticked_entries_of_a_file_are_imported(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var old = Directory.CreateDirectory(Path.Combine(this.folder, "old")).FullName;
+        await File.WriteAllTextAsync(
+            Path.Combine(old, "Chrome.csv"),
+            "name,url,username,password,otpauth,folder\nMail,https://mail.example,obelix,a,otpauth://x,Village\nWifi,,,b,,Village / Gate\nBank,,asterix,c,otpauth://y,\nShop,,,d,,\n");
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()), TestStorage.Create(old).Provider);
+        var overview = (OverviewPage)workspace.Navigator.Current!;
+        await overview.ImportCommand.ExecuteAsync(null);
+        var page = Assert.IsType<ImportPage>(workspace.Navigator.Current);
+        Assert.True(page.AreAllChosen);
+        Assert.Single(workspace.Open.Databases.All);
+
+        page.AreAllChosen = false;
+        await page.ImportCommand.ExecuteAsync(null);
+        Assert.Equal(Texts.Get("import.nothing"), workspace.Activity.Notice);
+        workspace.Activity.CloseNotice();
+        page.Search = "village";
+        page.AreAllChosen = true;
+        Assert.Equal(["Mail", "Wifi"], page.Visible.Select(option => option.Title));
+        page.Search = string.Empty;
+        Assert.Null(page.AreAllChosen);
+        Assert.Equal(Texts.Format("import.do", 2), page.ImportText);
+        ShowOnBothScreens(language, "27-import", workspace, workspace);
+        var importing = page.ImportCommand.ExecuteAsync(null);
+        var done = await QuestionAsync(workspace);
+
+        Assert.Contains($"Mail: {Texts.Get("import.skipped.OneTimeCode")}", done.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bank", done.Message, StringComparison.Ordinal);
+        Assert.Same(overview, workspace.Navigator.Current);
+        done.Yes();
+        await importing;
+        Assert.Equal(["Mail", "Wifi"], workspace.Open.Databases.All.Single(database => database.Name == "Chrome").Entries.Select(entry => entry.Title).Order());
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task Entries_of_pass_go_into_the_chosen_database(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        await using var gpg = await TestGnuPG.CreateAsync();
+        var store = Directory.CreateDirectory(Path.Combine(this.folder, "store")).FullName;
+        await gpg.WriteStoreAsync(store, new Dictionary<string, string> { ["Village/mail"] = "granite\nuser: obelix", ["wifi"] = "potion" });
+        await File.WriteAllTextAsync(Path.Combine(store, "theirs.gpg"), "x");
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { HasShell = true }, TestStorage.Create(store).Provider);
+        var mine = workspace.Open.Databases.All.Single();
+        var asking = ((OverviewPage)workspace.Navigator.Current!).ImportCommand.ExecuteAsync(null);
+        var where = await QuestionAsync(workspace);
+        Assert.Equal([Texts.Get("import.file"), Texts.Get("import.store")], where.Choices.Select(choice => choice.Title));
+        ShowOnBothScreens(language, "28-import-where", workspace, workspace);
+        where.No();
+        await asking;
+
+        var desk = new ImportDesk(workspace);
+        await desk.ImportStoreAsync(null);
+        Assert.Equal(Texts.Get("import.problem.NoGnuPG"), workspace.Activity.Notice);
+        workspace.Activity.CloseNotice();
+        await desk.ImportStoreAsync(gpg.Gpg);
+        var page = Assert.IsType<ImportPage>(workspace.Navigator.Current);
+        page.Visible.Single(option => option.Title == "wifi").IsChosen = false;
+        page.Target = page.Targets.Single(target => target.Id == mine.Id);
+        var importing = page.ImportCommand.ExecuteAsync(null);
+        var done = await QuestionAsync(workspace);
+        ShowOnBothScreens(language, "29-imported", workspace, workspace);
+        done.Yes();
+        await importing;
+
+        Assert.Contains($"theirs: {Texts.Get("import.skipped.OtherKey")}", done.Message, StringComparison.Ordinal);
+        Assert.EndsWith(Texts.Get("import.storeStays"), done.Message, StringComparison.Ordinal);
+        Assert.Single(workspace.Open.Databases.All);
+        Assert.Equal(("mail", "Village", "obelix", "granite"), mine.Entries.Select(entry => (entry.Title, entry.Group, entry.UserName, entry.Password)).Single());
+    });
+
+    [Fact]
+    public Task A_long_list_to_import_opens_at_once() => Run(async () =>
+    {
+        var old = Directory.CreateDirectory(Path.Combine(this.folder, "old")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(old, "Edge.csv"), "name,password\n" + string.Concat(Enumerable.Range(0, 5000).Select(number => $"Entry {number},x\n")));
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()), TestStorage.Create(old).Provider);
+        await ((OverviewPage)workspace.Navigator.Current!).ImportCommand.ExecuteAsync(null);
+        var window = new Window { Width = 390, Height = 820, Content = new MainView { DataContext = new MainFrame(workspace) } };
+        window.Show();
+
+        Assert.InRange(window.GetVisualDescendants().OfType<CheckBox>().Count(), 5, 100);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
     public Task A_certificate_warns_before_it_expires(string language) => Run(async () =>
     {
         Texts.Use(language);

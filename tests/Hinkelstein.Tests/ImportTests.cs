@@ -26,7 +26,8 @@ public sealed class ImportTests
         var wifi = result.Entries[1];
         Assert.Equal(("magic&potion<1>", "PIN: 4711", "Village"), (wifi.Draft.Password, wifi.Draft.Notes, wifi.Draft.Group));
         Assert.Equal("granite", Encoding.UTF8.GetString(Assert.Single(wifi.Files).Content.Span));
-        Assert.Equal(new SkippedItem("Wifi", SkipReason.OneTimeCode), Assert.Single(result.Skipped));
+        Assert.Equal(SkipReason.OneTimeCode, Assert.Single(wifi.LeftOut));
+        Assert.Empty(result.Unsupported);
         Assert.Equal(ImportProblem.WrongPassword, Assert.Throws<ImportException>(() => Importer.Read(file, "wrong", CancellationToken.None)).Problem);
     }
 
@@ -59,7 +60,8 @@ public sealed class ImportTests
         var mail = result.Entries[0].Draft;
         Assert.Equal(("Village", "obelix", "pw", "https://mail.example", "PIN: 4711"), (mail.Group, mail.UserName, mail.Password, mail.Website, mail.Notes));
         Assert.Equal((EntryKind.Note, "potion"), (result.Entries[1].Draft.Kind, result.Entries[1].Draft.Notes));
-        Assert.Equal([SkipReason.OneTimeCode, SkipReason.Passkey, SkipReason.UnknownKind], result.Skipped.Select(item => item.Reason));
+        Assert.Equal([SkipReason.OneTimeCode, SkipReason.Passkey], result.Entries[0].LeftOut);
+        Assert.Equal(new SkippedItem("Card", SkipReason.UnknownKind), Assert.Single(result.Unsupported));
     }
 
     [Theory]
@@ -86,7 +88,7 @@ public sealed class ImportTests
         var result = Read(json);
 
         Assert.Equal(expected, result.Entries[0].Draft.Passkey?.Id);
-        Assert.Equal(expected is null ? 1 : 0, result.Skipped.Count);
+        Assert.Equal(expected is null ? 1 : 0, result.Entries[0].LeftOut.Count);
     }
 
     [Theory]

@@ -74,6 +74,25 @@ public sealed class Files(Func<IStorageProvider?> storage)
         }
     }
 
+    // Starts in a folder that file dialogs usually hide.
+    public async Task<string?> ChooseLocalFolderAsync(string title, string? start)
+    {
+        var picked = await this.PickAsync(async provider =>
+        {
+            using var folder = start is null ? null : await provider.TryGetFolderFromPathAsync(start);
+            return await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, SuggestedStartLocation = folder });
+        });
+        if (picked is not [var chosen])
+        {
+            return null;
+        }
+
+        using (chosen)
+        {
+            return chosen.TryGetLocalPath();
+        }
+    }
+
     public async Task<IBackupFolder?> OpenFolderAsync(string bookmark) =>
         storage() is { } provider && await provider.OpenFolderBookmarkAsync(bookmark) is { } folder ? new ChosenFolder(folder) : null;
 
