@@ -1,4 +1,6 @@
-﻿using Hinkelstein.Core.Devices;
+﻿using System.Text.Json;
+using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Storage;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Syncing;
 using Hinkelstein.Core.Vaults;
@@ -325,6 +327,44 @@ public sealed class SyncTests
         await phone.Reopen();
 
         Assert.Equal(["Later", "Private"], phone.Open.Databases.All.Select(database => database.Name).Order());
+    }
+
+    [Theory]
+    [InlineData("link")]
+    [InlineData("rename")]
+    [InlineData("choose databases")]
+    [InlineData("remove")]
+    public async Task A_device_saved_by_an_older_version_without_the_newest_fields_can_be_changed(string change)
+    {
+        using var laptop = await TestPerson.WithNewVault("Obelix");
+        using var other = await TestPerson.WithNewVault("Asterix");
+        var id = other.Vault.DeviceId;
+        laptop.Open.Session.Keyring.Records.Write(
+            id,
+            "device",
+            ("certificate", JsonSerializer.Serialize(other.Open.Session.Own.Identity.Certificate, CoreJson.Default.Certificate)),
+            ("name", "Old phone"));
+
+        switch (change)
+        {
+            case "link":
+                await Network.LinkAsync(laptop, other);
+                break;
+            case "rename":
+                laptop.Open.Devices.Rename(id, "Phone");
+                break;
+            case "choose databases":
+                laptop.Open.Devices.ChooseDatabases(id, [], await laptop.Confirm());
+                break;
+            default:
+                laptop.Open.Devices.Remove(id, await laptop.Confirm());
+                break;
+        }
+
+        await laptop.Reopen();
+        var device = laptop.Open.Session.Keyring.Devices.Single(device => device.Certificate.Device == id);
+        Assert.Equal(change == "remove", device.IsRemoved);
+        Assert.Equal(change switch { "link" => "Asterix's phone", "rename" => "Phone", _ => "Old phone" }, device.Name);
     }
 
     [Fact]
