@@ -31,7 +31,7 @@ internal static class PasskeySigner
     // The PIN and the touch of the YubiKey stand behind every use, and backups and other devices hold copies.
     private static Facts Always => Facts.UserPresent | Facts.UserVerified | Facts.MayBeCopied | Facts.IsCopied;
 
-    public static (Passkey Passkey, string Answer) Create(PasskeyPage page, string site, string challenge, string user, string userName)
+    public static (Passkey Passkey, string Answer) Create(PasskeyPage page, string site, string challenge, string user, string userName, PasskeyExtensions? wish)
     {
         var id = RandomNumberGenerator.GetBytes(IdSize);
         var key = PrivateKey.CreateP256();
@@ -39,6 +39,11 @@ internal static class PasskeySigner
         byte[] facts = [.. Describe(site, Always | Facts.HasKey), .. new byte[16], 0, IdSize, .. id, .. EncodeKey(publicKey)];
         var (clientData, _) = Describe(page, "webauthn.create", challenge);
         var printedId = Base64Url.EncodeToString(id);
+        var passkey = new Passkey(printedId, site, user, userName, key.PrintPrivate())
+        {
+            Secret = wish?.Prf is null ? null : PasskeySecret.Create(),
+            App = page.IsWebsite ? null : page.Origin,
+        };
         var answer = new PasskeyAnswer(
             printedId,
             printedId,
@@ -51,11 +56,11 @@ internal static class PasskeySigner
                 PublicKey = Base64Url.EncodeToString(publicKey),
                 PublicKeyAlgorithm = Es256,
             },
-            new PasskeyAnswer.Extensions(new PasskeyAnswer.Properties(Rk: true)));
-        return (new Passkey(printedId, site, user, userName, key.PrintPrivate()), Print(answer));
+            new PasskeyAnswer.Extensions(new PasskeyAnswer.Properties(Rk: true), wish?.Prf is null ? null : new PasskeyAnswer.Secrets(Enabled: true, KeysFor(page, passkey, wish))));
+        return (passkey, Print(answer));
     }
 
-    public static string SignIn(PasskeyPage page, Passkey passkey, string challenge)
+    public static string SignIn(PasskeyPage page, Passkey passkey, string challenge, PasskeyExtensions? wish)
     {
         var facts = Describe(passkey.Site, Always);
         var (clientData, hash) = Describe(page, "webauthn.get", challenge);
@@ -70,8 +75,14 @@ internal static class PasskeySigner
                 Signature = Base64Url.EncodeToString(signature),
                 UserHandle = passkey.User,
             },
-            new PasskeyAnswer.Extensions(null)));
+            new PasskeyAnswer.Extensions(null, KeysFor(page, passkey, wish) is { } keys ? new PasskeyAnswer.Secrets(null, keys) : null)));
     }
+
+    // An app can claim to belong to any website, and no server checks what it does with a key. So only the app that made the passkey gets it.
+    private static PasskeyAnswer.Keys? KeysFor(PasskeyPage page, Passkey passkey, PasskeyExtensions? wish) =>
+        passkey.Secret is { } secret && wish?.InputFor(passkey.Id) is { } input && (page.IsWebsite || passkey.App == page.Origin)
+            ? PasskeySecret.Derive(secret, input)
+            : null;
 
     // A counter would run apart on several devices, so it stays at zero, which means there is none.
     private static byte[] Describe(string site, Facts facts) =>

@@ -5,6 +5,12 @@ namespace Hinkelstein.Core.Passwords;
 // Signs in to one website without a password. Id and user belong to the website and are written in base64url, as in WebAuthn.
 public sealed record Passkey(string Id, string Site, string User, string UserName, string PrivateKey)
 {
+    // Keys for apps that encrypt with this passkey come from here.
+    public string? Secret { get; init; }
+
+    // The app that made the passkey, if it was not a website.
+    public string? App { get; init; }
+
     public string Print() => JsonSerializer.Serialize(this, PasswordsJson.Default.Passkey);
 
     // Null if there is none, or one that only a newer version understands.

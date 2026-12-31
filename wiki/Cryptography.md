@@ -32,6 +32,7 @@
 | Recovery code | random | 256 bits |
 | Fingerprints | SHA-256, SHA-512 | |
 | Passkeys | ES256 (P-256) | what every website understands |
+| Keys for other apps | HMAC-SHA-256 with a random secret (WebAuthn PRF) | the same key every time, and safe from quantum computers |
 
 ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are the American standards for the time after quantum computers. The code comes from .NET and [Bouncy Castle](https://www.bouncycastle.org). We did not invent an algorithm.
 

@@ -18,7 +18,11 @@ internal sealed record PasskeyAnswer(string Id, string RawId, string Type, strin
         public string? UserHandle { get; init; }
     }
 
-    internal sealed record Extensions(PasskeyAnswer.Properties? CredProps);
+    internal sealed record Extensions(PasskeyAnswer.Properties? CredProps, PasskeyAnswer.Secrets? Prf);
 
     internal sealed record Properties(bool Rk);
+
+    internal sealed record Secrets(bool? Enabled, Keys? Results);
+
+    internal sealed record Keys(string First, string? Second);
 }

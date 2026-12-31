@@ -24,7 +24,7 @@ public static class PasskeyDesk
     private static async Task<PasskeyResult> CreateAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
     {
         var wish = Read(options, PasskeysJson.Default.CreationWish);
-        if (wish is not { Challenge: { } challenge, User: { Id: { } user, Name: { } userName } } || page.SiteFor(wish.Rp?.Id) is not { } site || !IsEncoded(challenge) || !IsEncoded(user))
+        if (wish is not { Challenge: { } challenge, User: { Id: { } user, Name: { } userName } } || page.SiteFor(wish.Rp?.Id) is not { } site || !IsEncoded(challenge) || !IsEncoded(user) || wish.Extensions?.IsReadable == false)
         {
             return new PasskeyResult(PasskeyProblem.NotAllowed);
         }
@@ -46,7 +46,7 @@ public static class PasskeyDesk
             return new PasskeyResult(PasskeyProblem.Refused);
         }
 
-        var (passkey, answer) = PasskeySigner.Create(page, site, challenge, user, userName);
+        var (passkey, answer) = PasskeySigner.Create(page, site, challenge, user, userName, wish.Extensions);
         if (known is not null)
         {
             database.Edit(known.Entry.Id, known.Entry with { Passkey = passkey });
@@ -63,7 +63,7 @@ public static class PasskeyDesk
     private static async Task<PasskeyResult> SignInAsync(PasskeyPage page, string options, OpenVault vault, IPasskeyQuestions questions)
     {
         var wish = Read(options, PasskeysJson.Default.SignInWish);
-        if (wish?.Challenge is not { } challenge || page.SiteFor(wish.RpId) is not { } site || !IsEncoded(challenge))
+        if (wish?.Challenge is not { } challenge || page.SiteFor(wish.RpId) is not { } site || !IsEncoded(challenge) || wish.Extensions?.IsReadable == false)
         {
             return new PasskeyResult(PasskeyProblem.NotAllowed);
         }
@@ -82,7 +82,7 @@ public static class PasskeyDesk
 
         try
         {
-            var answer = PasskeySigner.SignIn(page, passkey, challenge);
+            var answer = PasskeySigner.SignIn(page, passkey, challenge, wish.Extensions);
             login.Database.NoteUse(login.Entry.Id, UseKind.Filled);
             return new PasskeyResult(PasskeyProblem.None, answer);
         }
