@@ -79,7 +79,7 @@
   "locked.recoverHelp": "Only if all your YubiKeys are lost. Add a new YubiKey right afterwards.",
   "locked.online": "Online: {0}",
   "locked.nobody": "No linked device is online",
-  "locked.keysChanged": "Your YubiKeys changed on another device. Please unlock again.",
+  "locked.keysChanged": "Your vault has a new lock, because you removed a device or changed a YubiKey elsewhere. Please unlock once more.",
   "overview.title": "Databases",
   "overview.entries": "{0} entries",
   "overview.lastUsed": "Last accessed",

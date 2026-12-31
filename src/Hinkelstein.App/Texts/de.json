@@ -79,7 +79,7 @@
   "locked.recoverHelp": "Nur wenn alle YubiKeys verloren sind. Füge danach gleich einen neuen hinzu.",
   "locked.online": "Online: {0}",
   "locked.nobody": "Kein verbundenes Gerät ist online",
-  "locked.keysChanged": "Deine YubiKeys wurden auf einem anderen Gerät geändert. Bitte entsperre erneut.",
+  "locked.keysChanged": "Dein Tresor hat ein neues Schloss, weil du anderswo ein Gerät entfernt oder einen YubiKey geändert hast. Bitte entsperre noch einmal.",
   "overview.title": "Datenbanken",
   "overview.entries": "{0} Einträge",
   "overview.lastUsed": "Zuletzt benutzt",
