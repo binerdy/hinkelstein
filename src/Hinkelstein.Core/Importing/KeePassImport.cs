@@ -12,11 +12,10 @@ internal static class KeePassImport
     public static ImportResult Read(KeePassContent content)
     {
         var entries = new List<ImportedEntry>();
-        var skipped = new List<SkippedItem>();
         var recycleBin = content.Document.Descendants("RecycleBinUUID").FirstOrDefault()?.Value;
         var root = content.Document.Root!.Element("Root")!.Element("Group")!;
         ReadGroup(root, string.Empty, depth: 0);
-        return new ImportResult(entries, skipped);
+        return new ImportResult(entries, []);
 
         void ReadGroup(XElement group, string path, int depth)
         {
@@ -33,11 +32,11 @@ internal static class KeePassImport
             foreach (var entry in group.Elements("Entry"))
             {
                 var fields = entry.Elements("String").ToDictionary(field => field.Element("Key")!.Value, field => field.Element("Value")?.Value ?? string.Empty);
-                entries.Add(new ImportedEntry(ToDraft(fields, path), FilesOf(entry, content.Files)));
-                if (fields.Keys.Any(IsOneTimeCode))
+                entries.Add(new ImportedEntry(ToDraft(fields, path))
                 {
-                    skipped.Add(new SkippedItem(fields.GetValueOrDefault("Title", string.Empty), SkipReason.OneTimeCode));
-                }
+                    Files = FilesOf(entry, content.Files),
+                    LeftOut = fields.Keys.Any(IsOneTimeCode) ? [SkipReason.OneTimeCode] : [],
+                });
             }
 
             foreach (var child in group.Elements("Group"))

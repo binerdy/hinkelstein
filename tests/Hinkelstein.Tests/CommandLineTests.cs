@@ -33,9 +33,9 @@ public sealed class CommandLineTests
         var name = OperatingSystem.IsWindows() ? "git.exe" : "git";
         File.WriteAllText(Path.Combine(installed, name), string.Empty);
 
-        Assert.Equal(Path.Combine(installed, name), ProgramFinder.Find("git", string.Join(Path.PathSeparator, ".", installed)));
-        Assert.Throws<UsageException>(() => ProgramFinder.Find("git", string.Join(Path.PathSeparator, ".", "bin")));
-        Assert.Equal(Path.GetFullPath("tool"), ProgramFinder.Find("./tool", installed));
+        Assert.Equal(Path.Combine(installed, name), RunCommand.FindProgram("git", string.Join(Path.PathSeparator, ".", installed)));
+        Assert.Throws<UsageException>(() => RunCommand.FindProgram("git", string.Join(Path.PathSeparator, ".", "bin")));
+        Assert.Equal(Path.GetFullPath("tool"), RunCommand.FindProgram("./tool", installed));
         Directory.Delete(installed, recursive: true);
     }
 

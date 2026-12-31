@@ -1,13 +1,13 @@
-﻿namespace Hinkelstein.Cli.Running;
+﻿namespace Hinkelstein.Core.Foundation.Programs;
 
 // Windows looks into the current folder first, where a downloaded project could hide a program of the same name.
-internal static class ProgramFinder
+public static class ProgramFinder
 {
     private static readonly string[] WindowsPrograms = [".com", ".exe", ".bat", ".cmd"];
 
-    public static string Find(string program) => Find(program, Environment.GetEnvironmentVariable("PATH") ?? string.Empty);
+    public static string SearchPath => Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
 
-    internal static string Find(string program, string searchPath)
+    public static string? Find(string program, string searchPath)
     {
         if (program.AsSpan().ContainsAny('/', '\\'))
         {
@@ -18,7 +18,7 @@ internal static class ProgramFinder
             .Select(folder => folder.Trim('"'))
             .Where(Path.IsPathFullyQualified)
             .SelectMany(folder => NamesOf(program).Select(name => Path.Combine(folder, name)))
-            .FirstOrDefault(File.Exists) ?? throw new UsageException($"'{program}' was not found. For a program in this folder write ./{program}.");
+            .FirstOrDefault(File.Exists);
     }
 
     private static IEnumerable<string> NamesOf(string program) =>

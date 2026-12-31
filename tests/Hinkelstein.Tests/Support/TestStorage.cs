@@ -23,6 +23,7 @@ public class TestStorage : DispatchProxy
         "get_Name" => Path.GetFileName(this.path),
         "get_Path" => new Uri(this.path, UriKind.Absolute),
         nameof(IStorageProvider.OpenFolderBookmarkAsync) => Task.FromResult<IStorageBookmarkFolder?>(Directory.Exists((string)args![0]!) ? this.Folder((string)args[0]!) : null),
+        nameof(IStorageProvider.TryGetFolderFromPathAsync) => Task.FromResult<IStorageFolder?>(null),
         nameof(IStorageProvider.OpenFolderPickerAsync) => Task.FromResult<IReadOnlyList<IStorageFolder>>([this.Folder(this.path)]),
         nameof(IStorageProvider.SaveFilePickerAsync) => Task.FromResult<IStorageFile?>(this.Save((FilePickerSaveOptions)args![0]!)),
         nameof(IStorageProvider.OpenFilePickerAsync) => Task.FromResult<IReadOnlyList<IStorageFile>>(this.Open((FilePickerOpenOptions)args![0]!)),
@@ -48,7 +49,7 @@ public class TestStorage : DispatchProxy
     private IReadOnlyList<IStorageFile> Open(FilePickerOpenOptions options)
     {
         this.starts.Add(options.SuggestedStartLocation?.Name);
-        return [this.File(Directory.GetFiles(this.path, "*.hinkelstein").Single())];
+        return [this.File(Directory.GetFiles(this.path).Single())];
     }
 
     private T At<T>(string place)

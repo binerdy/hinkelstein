@@ -27,7 +27,7 @@ internal static class BitwardenImport
             ? folders.EnumerateArray().ToDictionary(folder => Text(folder, "id"), folder => Text(folder, "name"))
             : [];
         var entries = new List<ImportedEntry>();
-        var skipped = new List<SkippedItem>();
+        var unsupported = new List<SkippedItem>();
         foreach (var item in items.EnumerateArray())
         {
             var draft = new EntryDraft
@@ -39,23 +39,22 @@ internal static class BitwardenImport
             switch (item.GetProperty("type").GetInt32())
             {
                 case Login when item.TryGetProperty("login", out var login):
-                    entries.Add(new ImportedEntry(WithLogin(draft, login), []));
-                    skipped.AddRange(SkippedOf(draft.Title, login));
+                    entries.Add(new ImportedEntry(WithLogin(draft, login)) { LeftOut = [.. LeftOutOf(login)] });
                     break;
                 case SecureNote:
-                    entries.Add(new ImportedEntry(draft with { Kind = EntryKind.Note }, []));
+                    entries.Add(new ImportedEntry(draft with { Kind = EntryKind.Note }));
                     break;
                 case SshKey when item.TryGetProperty("sshKey", out var key):
                     entries.Add(new ImportedEntry(
-                        draft with { Kind = EntryKind.KeyPair, PrivateKey = Text(key, "privateKey"), PublicKey = Text(key, "publicKey") }, []));
+                        draft with { Kind = EntryKind.KeyPair, PrivateKey = Text(key, "privateKey"), PublicKey = Text(key, "publicKey") }));
                     break;
                 default:
-                    skipped.Add(new SkippedItem(draft.Title, SkipReason.UnknownKind));
+                    unsupported.Add(new SkippedItem(draft.Title, SkipReason.UnknownKind));
                     break;
             }
         }
 
-        return new ImportResult(entries, skipped);
+        return new ImportResult(entries, unsupported);
     }
 
     private static JsonDocument Parse(string text)
@@ -78,17 +77,17 @@ internal static class BitwardenImport
         Website = List(login, "uris").Select(uri => Text(uri, "uri")).FirstOrDefault() ?? string.Empty,
     };
 
-    private static IEnumerable<SkippedItem> SkippedOf(string title, JsonElement login)
+    private static IEnumerable<SkipReason> LeftOutOf(JsonElement login)
     {
         if (Text(login, "totp").Length > 0)
         {
-            yield return new SkippedItem(title, SkipReason.OneTimeCode);
+            yield return SkipReason.OneTimeCode;
         }
 
         var passkeys = List(login, "fido2Credentials").Select(BitwardenPasskey.Read).ToList();
         if (passkeys.Count > 1 || passkeys.Contains(null))
         {
-            yield return new SkippedItem(title, SkipReason.Passkey);
+            yield return SkipReason.Passkey;
         }
     }
 

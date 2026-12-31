@@ -1,0 +1,41 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:Hinkelstein.App.Databases"
+  xmlns:f="using:Hinkelstein.App.Foundation"
+  x:Class="Hinkelstein.App.Databases.ImportView"
+  x:DataType="databases:ImportPage">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel MaxWidth="720" Margin="20,4,20,12" Spacing="12">
+        <TextBlock Classes="soft" Text="{Binding Found}" />
+        <StackPanel Classes="form" Spacing="6">
+          <TextBlock Text="{f:Text import.target}" />
+          <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" DisplayMemberBinding="{Binding Name, x:DataType=databases:ImportTarget}" />
+        </StackPanel>
+        <TextBox Text="{Binding Search}" PlaceholderText="{f:Text search}" />
+        <Border Classes="card">
+          <StackPanel>
+            <CheckBox IsChecked="{Binding AreAllChosen}" Content="{f:Text import.all}" FontWeight="SemiBold" />
+            <ItemsControl ItemsSource="{Binding Visible}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="databases:ImportOption">
+                  <CheckBox IsChecked="{Binding IsChosen}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                    <StackPanel Margin="4,4,0,4">
+                      <TextBlock Classes="name" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <Button Grid.Row="1" Classes="primary" Command="{Binding ImportCommand}" Content="{Binding ImportText}" MaxWidth="720" Margin="20,4,20,16" HorizontalAlignment="Stretch" />
+  </Grid>
+</UserControl>

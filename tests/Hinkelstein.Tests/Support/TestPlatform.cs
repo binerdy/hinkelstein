@@ -20,7 +20,7 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public IDeviceProtection Protection { get; } = new NoProtection();
 
-    public bool HasShell => false;
+    public bool HasShell { get; init; }
 
     public Action<string>? Copied { get; init; }
 

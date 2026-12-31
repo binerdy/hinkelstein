@@ -19,14 +19,17 @@ There is no readable export, on purpose. A file with all your passwords is exact
 
 ## Move over from another password manager
 
-**Overview → Import**, then choose the file:
+**Overview → Import**, then choose the file or folder. Hinkelstein lists everything it finds. **Untick what should stay behind**, and choose whether the rest goes into a new database or one you have.
 
 | From | Export it as |
 | --- | --- |
 | KeePass, KeePassXC | nothing to do, take the `.kdbx` file |
 | Bitwarden | `.json`, not encrypted |
 | Chrome, Edge, Firefox, Safari | `.csv` |
+| pass, gopass (computer only) | nothing to do, take the folder of your store |
 
 Afterwards **delete the exported file and empty the recycle bin.** Your passwords are readable in it. The `.kdbx` file is encrypted, so it is less urgent.
+
+**pass and gopass:** Hinkelstein asks the `gpg` on your computer to decrypt the entries you ticked, and only those. Your GPG key stays with `gpg`, which may ask for its passphrase or a touch. The first line becomes the password, lines such as `user:` and `url:` fill their fields, and the rest becomes the note. Stores encrypted with `age` cannot be read.
 
 Passkeys come along from Bitwarden. One-time codes (TOTP) do not, and neither do passkeys that a website would no longer accept. Hinkelstein tells you which entries had one. Where a website offers it, register your YubiKey there directly. That is safer than a one-time code.

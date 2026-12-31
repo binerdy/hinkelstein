@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hinkelstein.Core.Backups;
 using Hinkelstein.Core.Devices;
+using Hinkelstein.Core.Foundation.Programs;
 using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Importing;
 using Hinkelstein.Core.Updates;
@@ -85,6 +86,7 @@ public sealed partial class Activity(string touchText) : ObservableObject
         WrongRecoveryCodeException => Texts.Get("problem.recoveryCode"),
         LinkRefusedException => Texts.Get("problem.link"),
         ImportException import => Texts.Get($"import.problem.{import.Problem}"),
+        GnuPGException => Texts.Get("import.problem.GnuPG"),
         BackupDamagedException => Texts.Get("problem.backup"),
         UpdateException => Texts.Get("problem.update"),
         HttpRequestException => Texts.Get("problem.internet"),

@@ -24,7 +24,6 @@ internal static class CsvImport
 
         var columns = rows[0].Select(column => column.Trim()).ToList();
         var entries = new List<ImportedEntry>();
-        var skipped = new List<SkippedItem>();
         foreach (var row in rows.Skip(1).Where(row => row.Any(cell => cell.Length > 0)))
         {
             var draft = new EntryDraft
@@ -37,11 +36,7 @@ internal static class CsvImport
                 Notes = Cell(Notes),
             };
             draft = draft.Title.Length > 0 ? draft : draft with { Title = HostOf(draft.Website) };
-            entries.Add(new ImportedEntry(draft, []));
-            if (Cell(OneTimeCodes).Length > 0)
-            {
-                skipped.Add(new SkippedItem(draft.Title, SkipReason.OneTimeCode));
-            }
+            entries.Add(new ImportedEntry(draft) { LeftOut = Cell(OneTimeCodes).Length > 0 ? [SkipReason.OneTimeCode] : [] });
 
             string Cell(string[] names)
             {
@@ -50,7 +45,7 @@ internal static class CsvImport
             }
         }
 
-        return new ImportResult(entries, skipped);
+        return new ImportResult(entries, []);
     }
 
     private static string HostOf(string website) => Uri.TryCreate(website, UriKind.Absolute, out var uri) ? uri.Host : website;

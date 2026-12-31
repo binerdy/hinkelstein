@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using Hinkelstein.Core.Foundation.Programs;
 using Hinkelstein.Core.Shell;
 
 namespace Hinkelstein.Cli.Running;
@@ -23,7 +24,7 @@ internal static class RunCommand
             throw new UsageException("Name a secret and a program: hink run --file key=dev/signer -- app --key \"{key}\"");
         }
 
-        IReadOnlyList<string> command = [ProgramFinder.Find(arguments.Command[0]), .. arguments.Command.Skip(1)];
+        IReadOnlyList<string> command = [FindProgram(arguments.Command[0]), .. arguments.Command.Skip(1)];
         var purpose = $"hink run {arguments.Text} -- {string.Join(' ', command)}";
         var values = await ShellClient.AskAsync(
             new SecretRequest(purpose, [.. files.Concat(variables).Select(handover => handover.Reference)]), CancellationToken.None);
@@ -57,6 +58,10 @@ internal static class RunCommand
             }
         }
     }
+
+    internal static string FindProgram(string program, string? searchPath = null) =>
+        ProgramFinder.Find(program, searchPath ?? ProgramFinder.SearchPath)
+        ?? throw new UsageException($"'{program}' was not found. For a program in this folder write ./{program}.");
 
     private static async Task<int> WaitAsync(ProcessStartInfo start)
     {
