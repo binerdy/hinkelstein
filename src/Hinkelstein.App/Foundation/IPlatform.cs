@@ -29,6 +29,9 @@ public interface IPlatform
 
     bool CanScanCodes { get; }
 
+    // Since Android 17, other devices in the same network stay hidden until the user agrees.
+    bool MayReachNetwork => true;
+
     IUpdater Updater { get; }
 
     // Only Windows programs say who made them, so elsewhere there is nothing to check.
@@ -37,6 +40,8 @@ public interface IPlatform
     ISecurityKey CreateSecurityKey(Dialogs dialogs);
 
     Task<string?> ScanCodeAsync(CancellationToken cancellation);
+
+    Task<bool> AskForNetworkAsync() => Task.FromResult(true);
 
     // False if the clipboard needs no special treatment here.
     bool CopySecret(string secret, TimeSpan lifetime);

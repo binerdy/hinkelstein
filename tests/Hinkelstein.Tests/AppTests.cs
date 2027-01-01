@@ -231,6 +231,40 @@ public sealed class AppTests : IDisposable
     [Theory]
     [InlineData("en")]
     [InlineData("de")]
+    public Task A_phone_that_hides_the_network_asks_before_linking_and_points_it_out_later(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        var platform = new TestPlatform(Path.Combine(this.folder, "here"), yubiKey) { MayReachNetwork = false };
+        await using var workspace = await CreateVaultAsync(platform);
+        var overview = (OverviewPage)workspace.Navigator.Current!;
+        Assert.False(overview.IsNetworkClosed);
+
+        var devices = new DevicesPage(workspace);
+        workspace.Navigator.Go(devices);
+        var showing = devices.ShowCodeCommand.ExecuteAsync(null);
+        var refused = await QuestionAsync(workspace);
+        Assert.Equal(Texts.Get("network.refused"), refused.Title);
+        ShowOnBothScreens(language, "26-network-refused", workspace, workspace);
+        workspace.Lock();
+        await showing;
+        Assert.IsType<LockedPage>(workspace.Navigator.Current);
+
+        await workspace.UnlockAsync();
+        await AddPhoneAsync(workspace, new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey), yubiKey, _ => { });
+        overview = (OverviewPage)workspace.Navigator.Current;
+        overview.Refresh();
+        Assert.True(overview.IsNetworkClosed);
+        ShowOnBothScreens(language, "27-network-closed", workspace, workspace);
+        platform.WillAllowNetwork = true;
+        await overview.AllowNetworkCommand.ExecuteAsync(null);
+        Assert.False(overview.IsNetworkClosed);
+        Assert.Equal(2, platform.NetworkQuestions);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
     public Task A_removed_device_is_listed_until_it_connects(string language) => Run(async () =>
     {
         Texts.Use(language);

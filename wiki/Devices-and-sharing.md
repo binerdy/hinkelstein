@@ -64,4 +64,5 @@ They can now **read and change everything in this database**, and nothing else. 
 ## They do not find each other?
 
 - Both must be in the same network, or [go over the internet](#sync-over-the-internet). Guest Wi-Fi often keeps devices apart.
+- On Android 17 or newer, Hinkelstein needs the permission **Nearby devices**. It asks when you link a device. Refused it once? The overview has a button for it, or allow it in the settings of your phone.
 - Allow Hinkelstein in the firewall, for private networks. It uses port 47474 (TCP and UDP).

@@ -35,6 +35,12 @@
           <Button Grid.Column="1" Classes="danger" Command="{Binding OpenSettingsCommand}" Content="{f:Text settings.title}" />
         </Grid>
       </Border>
+      <Border Classes="warning" IsVisible="{Binding IsNetworkClosed}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{f:Text network.closed}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="danger" Command="{Binding AllowNetworkCommand}" Content="{f:Text allow}" />
+        </Grid>
+      </Border>
       <Border Classes="warning" IsVisible="{Binding !Expiring.IsEmpty}">
         <StackPanel Spacing="8">
           <TextBlock Text="{f:Text certificate.attention}" />

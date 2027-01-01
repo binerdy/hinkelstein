@@ -9,6 +9,11 @@ internal sealed class LinkQuestions(Workspace workspace) : ILinkDialog
 {
     public static async Task<string?> AskForCodeAsync(Workspace workspace)
     {
+        if (!await workspace.AskForNetworkAsync())
+        {
+            return null;
+        }
+
         if (workspace.Platform.CanScanCodes)
         {
             string? scanned = null;

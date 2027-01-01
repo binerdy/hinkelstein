@@ -41,6 +41,9 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
     [NotifyPropertyChangedFor(nameof(HasBackupReminder))]
     public partial string BackupReminder { get; private set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial bool IsNetworkClosed { get; private set; }
+
     public bool HasBackupReminder => this.BackupReminder.Length > 0;
 
     public bool HasDamage => this.Damage.Length > 0;
@@ -54,9 +57,13 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
         this.IsRecoveryCodeMissing = workspace.Settings.Current.IsRecoveryCodeMissing;
         this.Damage = workspace.Open.Databases.DamagedCount is var count and > 0 ? Texts.Format("overview.damaged", count) : string.Empty;
         this.BackupReminder = this.RemindOfBackup();
+        this.NotePresence();
         this.Expiring.Show(this.AllEntries().Where(item => item.Warning.Length > 0).Select(item => item with { ShowsDatabase = false }));
         this.FindResults();
     }
+
+    public override void NotePresence() =>
+        this.IsNetworkClosed = !workspace.Platform.MayReachNetwork && workspace.Door?.Vault.Links.Count > 0;
 
     [RelayCommand]
     private void OpenDatabase(DatabaseCard card) => workspace.Navigator.Go(new DatabasePage(workspace, card.Database.Id));
@@ -66,6 +73,13 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
 
     [RelayCommand]
     private void OpenSettings() => workspace.Navigator.Go(new SettingsPage(workspace));
+
+    [RelayCommand]
+    private async Task AllowNetworkAsync()
+    {
+        await workspace.AskForNetworkAsync();
+        this.NotePresence();
+    }
 
     [RelayCommand]
     private Task ReplaceRecoveryCodeAsync() => new RecoveryCodeDesk(workspace).ReplaceAsync();

@@ -41,17 +41,28 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
             return;
         }
 
+        // The internet is enough for this.
+        if (!await workspace.AskForNetworkAsync(isEssential: false))
+        {
+            return;
+        }
+
         var page = new SyncPage(workspace, hub);
         workspace.Navigator.Go(page);
         await page.StartAsync();
     }
 
     [RelayCommand]
-    private Task ShowCodeAsync()
+    private async Task ShowCodeAsync()
     {
+        if (!await workspace.AskForNetworkAsync())
+        {
+            return;
+        }
+
         var page = new LinkPage(workspace);
         workspace.Navigator.Go(page);
-        return page.ShowCodeAsync();
+        await page.ShowCodeAsync();
     }
 
     [RelayCommand]

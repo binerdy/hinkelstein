@@ -28,6 +28,12 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public bool CanScanCodes => this.CodeInSight is not null;
 
+    public bool MayReachNetwork { get; set; } = true;
+
+    public bool WillAllowNetwork { get; set; }
+
+    public int NetworkQuestions { get; private set; }
+
     public IUpdater Updater => this;
 
     public bool CanUpdate => true;
@@ -41,6 +47,13 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => yubiKey;
 
     public Task<string?> ScanCodeAsync(CancellationToken cancellation) => Task.FromResult(this.CodeInSight);
+
+    public Task<bool> AskForNetworkAsync()
+    {
+        this.NetworkQuestions += this.MayReachNetwork ? 0 : 1;
+        this.MayReachNetwork |= this.WillAllowNetwork;
+        return Task.FromResult(this.MayReachNetwork);
+    }
 
     public void ChooseForFilling()
     {
