@@ -39,6 +39,9 @@ public sealed record KeyPair(string PrivateKey, string PublicKey)
     public static string ThumbprintOf(string certificate) => Find(certificate, chain => chain.Thumbprint) ?? string.Empty;
 
     // Empty if the text holds no certificate.
+    public static string Sha1ThumbprintOf(string certificate) => Find(certificate, chain => chain.Sha1Thumbprint) ?? string.Empty;
+
+    // Empty if the text holds no certificate.
     public static string PublicKeyOf(string certificate) => Find(certificate, chain => chain.PrintPublicKey()) ?? string.Empty;
 
     // The one-line form that servers and Git hosts ask for.

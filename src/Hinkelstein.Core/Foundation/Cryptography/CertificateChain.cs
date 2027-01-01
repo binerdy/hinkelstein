@@ -15,6 +15,11 @@ internal sealed class CertificateChain(IReadOnlyList<X509Certificate> certificat
 
     public string Thumbprint => Convert.ToHexStringLower(SHA256.HashData(certificates[0].GetEncoded()));
 
+    // Windows finds certificates by this one. It only names them and protects nothing.
+#pragma warning disable CA5350, RS0030, S4790
+    public string Sha1Thumbprint => Convert.ToHexString(SHA1.HashData(certificates[0].GetEncoded()));
+#pragma warning restore CA5350, RS0030, S4790
+
     public static CertificateChain Read(string text)
     {
         try

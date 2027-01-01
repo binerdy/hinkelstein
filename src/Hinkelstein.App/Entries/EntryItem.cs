@@ -25,6 +25,8 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public string Thumbprint => KeyPair.ThumbprintOf(this.Entry.Certificate);
 
+    public string Sha1Thumbprint => KeyPair.Sha1ThumbprintOf(this.Entry.Certificate);
+
     public string LastUsed => this.Entry.LastUsedAt is null ? string.Empty : Texts.Ago(this.Entry.LastUsedAt);
 
     public bool CanCopyUserName => this.Entry.UserName.Length > 0;

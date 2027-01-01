@@ -331,7 +331,7 @@ public sealed class AppTests : IDisposable
     [Theory]
     [InlineData("en")]
     [InlineData("de")]
-    public Task The_public_key_and_the_thumbprint_of_a_certificate_can_be_copied_from_the_list(string language) => Run(async () =>
+    public Task The_public_key_and_both_thumbprints_of_a_certificate_can_be_copied_from_the_list(string language) => Run(async () =>
     {
         Texts.Use(language);
         string? copied = null;
@@ -357,6 +357,8 @@ public sealed class AppTests : IDisposable
             Assert.Equal(pair.PublicKey, copied);
             await page.Sections.Single().Entries.CopyThumbprintCommand.ExecuteAsync(Item(title));
             Assert.Equal(expected.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), copied, ignoreCase: true);
+            await page.Sections.Single().Entries.CopySha1ThumbprintCommand.ExecuteAsync(Item(title));
+            Assert.Equal(expected.Thumbprint, copied);
             Assert.Empty(personal.UsesOf(Item(title).Entry.Id));
         }
 
@@ -366,7 +368,7 @@ public sealed class AppTests : IDisposable
         Assert.False(Item("Mail").CanCopyThumbprint);
         ShowOnBothScreens(language, "20-key-pairs", workspace, workspace);
         workspace.Navigator.Go(new EntryPage(workspace, personal.Id, Item("Server").Entry.Id));
-        Assert.Contains(((EntryPage)workspace.Navigator.Current!).Fields, field => field.Label == Texts.Get("field.thumbprint") && field.Shown == copied);
+        Assert.Contains(((EntryPage)workspace.Navigator.Current!).Fields, field => field.Label == Texts.Get("field.sha1Thumbprint") && field.Shown == expected.Thumbprint);
     });
 
     [Theory]

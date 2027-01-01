@@ -115,6 +115,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
             ("privateKey", entry.PrivateKey, true),
             ("certificate", entry.Certificate, false),
             ("thumbprint", KeyPair.ThumbprintOf(entry.Certificate), false),
+            ("sha1Thumbprint", KeyPair.Sha1ThumbprintOf(entry.Certificate), false),
             ("validUntil", KeyPair.ExpiryOf(entry.Certificate) is { } expiry ? Texts.Date(expiry) : string.Empty, false),
             ("notes", entry.Notes, entry.Kind == EntryKind.Note),
         ];

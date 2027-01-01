@@ -101,6 +101,7 @@ public sealed class CryptographyTests
             {
                 Assert.Null(KeyPair.ExpiryOf(text));
                 Assert.Empty(KeyPair.ThumbprintOf(text));
+                Assert.Empty(KeyPair.Sha1ThumbprintOf(text));
                 Assert.Empty(KeyPair.PublicKeyOf(text));
             });
         for (var length = 0; length < bare.Length; length += 4)
