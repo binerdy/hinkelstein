@@ -91,6 +91,7 @@
   "overview.import": "Import",
   "overview.export": "Export",
   "database.first": "Personal",
+  "database.noGroup": "Without a group",
   "database.empty": "Nothing here yet.",
   "database.settings": "Manage database",
   "database.toChange": "{0} passwords should be changed",

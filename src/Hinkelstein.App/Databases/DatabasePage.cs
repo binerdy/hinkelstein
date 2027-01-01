@@ -20,10 +20,14 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     [ObservableProperty]
     public partial string Search { get; set; } = string.Empty;
 
-    public EntryList Entries { get; } = new(workspace);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial IReadOnlyList<EntrySection> Sections { get; private set; } = [];
 
     [ObservableProperty]
     public partial int PasswordsToChange { get; private set; }
+
+    public bool IsEmpty => this.Sections.Count == 0;
 
     public bool HasGroups => this.Groups.Count > 0;
 
@@ -62,9 +66,25 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     private void Find()
     {
         this.Groups = [.. (this.Database?.Groups ?? []).Select(group => new GroupChip(group, group == this.Group))];
-        this.Entries.Show((this.Database?.Entries ?? [])
+        var found = (this.Database?.Entries ?? [])
             .Where(entry => this.Group is null || entry.Group == this.Group)
             .Select(entry => new EntryItem(this.Database!, entry, ShowsDatabase: false))
-            .Where(item => item.Matches(this.Search)));
+            .Where(item => item.Matches(this.Search))
+            .ToLookup(item => item.Entry.Group);
+        this.Sections = [.. this.Groups.Select(chip => chip.Name).Append(string.Empty).Where(found.Contains).Select(group => this.CreateSection(group, found[group]))];
     }
+
+    private EntrySection CreateSection(string group, IEnumerable<EntryItem> items)
+    {
+        var entries = new EntryList(workspace);
+        entries.Show(items);
+        return new EntrySection(this.NameOf(group), entries);
+    }
+
+    private string NameOf(string group) => group switch
+    {
+        _ when !this.HasGroups || this.Group is not null => string.Empty,
+        "" => Texts.Get("database.noGroup"),
+        _ => group,
+    };
 }

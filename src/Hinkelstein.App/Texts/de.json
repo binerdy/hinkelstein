@@ -91,6 +91,7 @@
   "overview.import": "Importieren",
   "overview.export": "Exportieren",
   "database.first": "Persönlich",
+  "database.noGroup": "Ohne Gruppe",
   "database.empty": "Hier ist noch nichts.",
   "database.settings": "Datenbank verwalten",
   "database.toChange": "{0} Passwörter solltest du ändern",
