@@ -111,9 +111,11 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
             ("password", entry.Password, true),
             ("passkey", entry.Passkey is { } passkey ? $"{passkey.Site} · {passkey.UserName}" : string.Empty, false),
             ("website", WebAddress.Shorten(entry.Website), false),
-            ("publicKey", entry.PublicKey, false),
+            ("publicKey", entry.PublicKey.Length > 0 ? entry.PublicKey : KeyPair.PublicKeyOf(entry.Certificate), false),
             ("privateKey", entry.PrivateKey, true),
             ("certificate", entry.Certificate, false),
+            ("thumbprint", KeyPair.ThumbprintOf(entry.Certificate), false),
+            ("sha1Thumbprint", KeyPair.Sha1ThumbprintOf(entry.Certificate), false),
             ("validUntil", KeyPair.ExpiryOf(entry.Certificate) is { } expiry ? Texts.Date(expiry) : string.Empty, false),
             ("notes", entry.Notes, entry.Kind == EntryKind.Note),
         ];

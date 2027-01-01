@@ -231,6 +231,40 @@ public sealed class AppTests : IDisposable
     [Theory]
     [InlineData("en")]
     [InlineData("de")]
+    public Task A_phone_that_hides_the_network_asks_before_linking_and_points_it_out_later(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        var yubiKey = new FakeYubiKey();
+        var platform = new TestPlatform(Path.Combine(this.folder, "here"), yubiKey) { MayReachNetwork = false };
+        await using var workspace = await CreateVaultAsync(platform);
+        var overview = (OverviewPage)workspace.Navigator.Current!;
+        Assert.False(overview.IsNetworkClosed);
+
+        var devices = new DevicesPage(workspace);
+        workspace.Navigator.Go(devices);
+        var showing = devices.ShowCodeCommand.ExecuteAsync(null);
+        var refused = await QuestionAsync(workspace);
+        Assert.Equal(Texts.Get("network.refused"), refused.Title);
+        ShowOnBothScreens(language, "26-network-refused", workspace, workspace);
+        workspace.Lock();
+        await showing;
+        Assert.IsType<LockedPage>(workspace.Navigator.Current);
+
+        await workspace.UnlockAsync();
+        await AddPhoneAsync(workspace, new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey), yubiKey, _ => { });
+        overview = (OverviewPage)workspace.Navigator.Current;
+        overview.Refresh();
+        Assert.True(overview.IsNetworkClosed);
+        ShowOnBothScreens(language, "27-network-closed", workspace, workspace);
+        platform.WillAllowNetwork = true;
+        await overview.AllowNetworkCommand.ExecuteAsync(null);
+        Assert.False(overview.IsNetworkClosed);
+        Assert.Equal(2, platform.NetworkQuestions);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
     public Task A_removed_device_is_listed_until_it_connects(string language) => Run(async () =>
     {
         Texts.Use(language);
@@ -316,16 +350,98 @@ public sealed class AppTests : IDisposable
         });
         var page = new DatabasePage(workspace, personal.Id);
         workspace.Navigator.Go(page);
-        EntryItem Item(string title) => page.Entries.Items.Single(item => item.Title == title);
+        EntryItem Item(string title) => page.Sections.Single().Entries.Items.Single(item => item.Title == title);
 
-        await page.Entries.CopyUserNameCommand.ExecuteAsync(Item("Mail"));
+        await page.Sections.Single().Entries.CopyUserNameCommand.ExecuteAsync(Item("Mail"));
         Assert.Equal("obelix", copied);
         Assert.Empty(personal.UsesOf(Item("Mail").Entry.Id));
-        await page.Entries.CopyPasswordCommand.ExecuteAsync(Item("Mail"));
+        await page.Sections.Single().Entries.CopyPasswordCommand.ExecuteAsync(Item("Mail"));
         Assert.Equal("granite", copied);
         Assert.Equal(UseKind.Copied, Assert.Single(personal.UsesOf(Item("Mail").Entry.Id)).Kind);
         Assert.False(Item("Server").CanCopyPassword);
         Assert.False(Item("Server").CanCopyUserName);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task The_public_key_and_both_thumbprints_of_a_certificate_can_be_copied_from_the_list(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        string? copied = null;
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
+        var personal = workspace.Open.Databases.All[0];
+        var pair = KeyPair.Create(KeyPairKind.P256);
+        var certificate = KeyPair.CreateCertificate(pair.PrivateKey, "release", TimeProvider.System.GetUtcNow());
+        using var expected = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(certificate);
+        workspace.Change(_ =>
+        {
+            personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "Release key", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey, Certificate = certificate, UseOnly = true });
+            personal.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Server", Certificate = certificate });
+            personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "SSH", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey });
+            personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
+        });
+        var page = new DatabasePage(workspace, personal.Id);
+        workspace.Navigator.Go(page);
+        EntryItem Item(string title) => page.Sections.Single().Entries.Items.Single(item => item.Title == title);
+
+        foreach (var title in (string[])["Release key", "Server"])
+        {
+            await page.Sections.Single().Entries.CopyPublicKeyCommand.ExecuteAsync(Item(title));
+            Assert.Equal(pair.PublicKey, copied);
+            await page.Sections.Single().Entries.CopyThumbprintCommand.ExecuteAsync(Item(title));
+            Assert.Equal(expected.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), copied, ignoreCase: true);
+            await page.Sections.Single().Entries.CopySha1ThumbprintCommand.ExecuteAsync(Item(title));
+            Assert.Equal(expected.Thumbprint, copied);
+            Assert.Empty(personal.UsesOf(Item(title).Entry.Id));
+        }
+
+        Assert.True(Item("SSH").CanCopyPublicKey);
+        Assert.False(Item("SSH").CanCopyThumbprint);
+        Assert.False(Item("Mail").CanCopyPublicKey);
+        Assert.False(Item("Mail").CanCopyThumbprint);
+        ShowOnBothScreens(language, "20-key-pairs", workspace, workspace);
+        workspace.Navigator.Go(new EntryPage(workspace, personal.Id, Item("Server").Entry.Id));
+        Assert.Contains(((EntryPage)workspace.Navigator.Current!).Fields, field => field.Label == Texts.Get("field.sha1Thumbprint") && field.Shown == expected.Thumbprint);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task The_list_is_divided_into_the_groups_of_its_entries(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
+        var personal = workspace.Open.Databases.All[0];
+        var page = new DatabasePage(workspace, personal.Id);
+        workspace.Navigator.Go(page);
+        string[] Shown() => [.. page.Sections.Select(section => $"{section.Name}: {string.Join(", ", section.Entries.Items.Select(item => item.Title).Order())}")];
+        Assert.True(page.IsEmpty);
+
+        workspace.Change(_ => personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" }));
+        page.Refresh();
+        Assert.Equal([": Mail"], Shown());
+
+        workspace.Change(_ =>
+        {
+            personal.Add(new EntryDraft { Title = "Well", UserName = "obelix", Password = "granite", Group = "Village" });
+            personal.Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Group = "Shops" });
+            personal.Add(new EntryDraft { Title = "Fish shop", UserName = "obelix", Password = "granite", Group = "Shops" });
+        });
+        page.Refresh();
+        var without = Texts.Get("database.noGroup");
+        Assert.Equal(["Shops: Boar shop, Fish shop", "Village: Well", $"{without}: Mail"], Shown());
+        ShowOnBothScreens(language, "21-groups", workspace, workspace);
+
+        page.Search = "fish";
+        Assert.Equal(["Shops: Fish shop"], Shown());
+        page.Search = "nothing like this";
+        Assert.True(page.IsEmpty);
+        page.Search = string.Empty;
+        page.ChooseGroupCommand.Execute(page.Groups.Single(chip => chip.Name == "Shops"));
+        Assert.Equal([": Boar shop, Fish shop"], Shown());
+        page.ChooseGroupCommand.Execute(page.Groups.Single(chip => chip.Name == "Shops"));
+        Assert.Equal(3, page.Sections.Count);
     });
 
     [Fact]

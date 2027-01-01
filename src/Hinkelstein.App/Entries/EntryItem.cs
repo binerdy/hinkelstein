@@ -21,11 +21,21 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public string Warning { get; } = CertificateExpiry.Warn(Entry);
 
+    public string PublicKey => this.Entry.PublicKey.Length > 0 ? this.Entry.PublicKey : KeyPair.PublicKeyOf(this.Entry.Certificate);
+
+    public string Thumbprint => KeyPair.ThumbprintOf(this.Entry.Certificate);
+
+    public string Sha1Thumbprint => KeyPair.Sha1ThumbprintOf(this.Entry.Certificate);
+
     public string LastUsed => this.Entry.LastUsedAt is null ? string.Empty : Texts.Ago(this.Entry.LastUsedAt);
 
     public bool CanCopyUserName => this.Entry.UserName.Length > 0;
 
     public bool CanCopyPassword => this.Entry.Password.Length > 0 && !this.Entry.UseOnly;
+
+    public bool CanCopyPublicKey => this.PublicKey.Length > 0;
+
+    public bool CanCopyThumbprint => this.Thumbprint.Length > 0;
 
     public bool HasConflict => this.Entry.Conflicts.Count > 0;
 

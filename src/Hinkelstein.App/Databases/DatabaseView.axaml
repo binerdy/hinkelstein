@@ -29,10 +29,22 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Border Classes="card" Padding="4" IsVisible="{Binding !Entries.IsEmpty}">
-        <entries:EntryListView DataContext="{Binding Entries}" />
-      </Border>
-      <TextBlock Classes="soft" Text="{f:Text database.empty}" IsVisible="{Binding Entries.IsEmpty}" HorizontalAlignment="Center" Margin="0,48" />
+      <ItemsControl ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="databases:EntrySection">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="heading" Text="{Binding Name}" IsVisible="{Binding HasName}" />
+              <Border Classes="card" Padding="4">
+                <entries:EntryListView DataContext="{Binding Entries}" />
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="soft" Text="{f:Text database.empty}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" Margin="0,48" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

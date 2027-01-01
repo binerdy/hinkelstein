@@ -45,12 +45,17 @@ internal sealed class AndroidPlatform : IPlatform
 
     public bool CanScanCodes => true;
 
+    public bool MayReachNetwork => MainActivity.MayReachNetwork(this.application);
+
     public IUpdater Updater { get; }
 
     public ISecurityKey CreateSecurityKey(Dialogs dialogs) => new CtapSecurityKey(new PhoneConnector(this.foreground, this.nfc), new PinDialog(dialogs));
 
     public Task<string?> ScanCodeAsync(CancellationToken cancellation) =>
         this.foreground.Activity is { } activity ? CodeScanner.ScanAsync(activity, cancellation) : Task.FromResult<string?>(null);
+
+    public Task<bool> AskForNetworkAsync() =>
+        this.foreground.Activity is MainActivity screen ? screen.AskForNetworkAsync() : Task.FromResult(this.MayReachNetwork);
 
     public bool CopySecret(string secret, TimeSpan lifetime)
     {

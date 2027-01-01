@@ -33,18 +33,29 @@ public sealed record KeyPair(string PrivateKey, string PublicKey)
         CertificateChain.CreateSelfSigned(Foundation.Cryptography.PrivateKey.Read(privateKey), name, now, CertificateYears).Print();
 
     // Null if the text holds no certificate.
-    public static DateTimeOffset? ExpiryOf(string certificate)
-    {
-        try
-        {
-            return certificate.Length > 0 ? CertificateChain.Read(certificate).ExpiresAt : null;
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
-    }
+    public static DateTimeOffset? ExpiryOf(string certificate) => Find<DateTimeOffset?>(certificate, chain => chain.ExpiresAt);
+
+    // Empty if the text holds no certificate.
+    public static string ThumbprintOf(string certificate) => Find(certificate, chain => chain.Thumbprint) ?? string.Empty;
+
+    // Empty if the text holds no certificate.
+    public static string Sha1ThumbprintOf(string certificate) => Find(certificate, chain => chain.Sha1Thumbprint) ?? string.Empty;
+
+    // Empty if the text holds no certificate.
+    public static string PublicKeyOf(string certificate) => Find(certificate, chain => chain.PrintPublicKey()) ?? string.Empty;
 
     // The one-line form that servers and Git hosts ask for.
     public static string PrintForSsh(string privateKey) => new SshKey(Foundation.Cryptography.PrivateKey.Read(privateKey)).PrintPublic();
+
+    private static T? Find<T>(string certificate, Func<CertificateChain, T> wanted)
+    {
+        try
+        {
+            return certificate.Length > 0 ? wanted(CertificateChain.Read(certificate)) : default;
+        }
+        catch (CryptographicException)
+        {
+            return default;
+        }
+    }
 }

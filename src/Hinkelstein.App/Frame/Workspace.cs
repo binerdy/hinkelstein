@@ -189,6 +189,18 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public Task<bool> AskAsync(Question question) => this.Dialogs.AskAsync(question, CancellationToken.None);
 
+    // False if the page is gone afterwards, for example because the vault locked itself meanwhile.
+    public async Task<bool> AskForNetworkAsync(bool isEssential = true)
+    {
+        var page = this.Navigator.Current;
+        if (!await this.Platform.AskForNetworkAsync() && isEssential && this.Navigator.Current == page)
+        {
+            await this.AskAsync(new Question { Title = Texts.Get("network.refused"), Message = Texts.Get("network.refusedHelp"), Refuse = string.Empty });
+        }
+
+        return this.Navigator.Current == page;
+    }
+
     // First the question, then the YubiKey, then the deed.
     public async Task<bool> ConfirmAsync(Question question, Func<Confirmation, CancellationToken, Task> action)
     {

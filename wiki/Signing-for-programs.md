@@ -28,7 +28,7 @@ This is good for **one run of the program**, for at most 5 minutes and 20 signat
 
 ## Choose the key by its certificate
 
-Set the variable `HINKELSTEIN_SIGNING_CERTIFICATE` to the SHA-256 fingerprint of the certificate. The program then sees only this key, whatever its entry is called. Good for scripts, and for programs that cannot choose between keys.
+Set the variable `HINKELSTEIN_SIGNING_CERTIFICATE` to the SHA-256 thumbprint of the certificate. You copy it with the fingerprint button **SHA-256** next to the entry. (The button **SHA-1** gives the one Windows calls thumbprint.) The program then sees only this key, whatever its entry is called. Good for scripts, and for programs that cannot choose between keys.
 
 ## Java
 
