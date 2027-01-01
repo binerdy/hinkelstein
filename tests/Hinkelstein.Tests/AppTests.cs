@@ -328,6 +328,47 @@ public sealed class AppTests : IDisposable
         Assert.False(Item("Server").CanCopyUserName);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task The_public_key_and_the_thumbprint_of_a_certificate_can_be_copied_from_the_list(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        string? copied = null;
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
+        var personal = workspace.Open.Databases.All[0];
+        var pair = KeyPair.Create(KeyPairKind.P256);
+        var certificate = KeyPair.CreateCertificate(pair.PrivateKey, "release", TimeProvider.System.GetUtcNow());
+        using var expected = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(certificate);
+        workspace.Change(_ =>
+        {
+            personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "Release key", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey, Certificate = certificate, UseOnly = true });
+            personal.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Server", Certificate = certificate });
+            personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "SSH", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey });
+            personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
+        });
+        var page = new DatabasePage(workspace, personal.Id);
+        workspace.Navigator.Go(page);
+        EntryItem Item(string title) => page.Entries.Items.Single(item => item.Title == title);
+
+        foreach (var title in (string[])["Release key", "Server"])
+        {
+            await page.Entries.CopyPublicKeyCommand.ExecuteAsync(Item(title));
+            Assert.Equal(pair.PublicKey, copied);
+            await page.Entries.CopyThumbprintCommand.ExecuteAsync(Item(title));
+            Assert.Equal(expected.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), copied, ignoreCase: true);
+            Assert.Empty(personal.UsesOf(Item(title).Entry.Id));
+        }
+
+        Assert.True(Item("SSH").CanCopyPublicKey);
+        Assert.False(Item("SSH").CanCopyThumbprint);
+        Assert.False(Item("Mail").CanCopyPublicKey);
+        Assert.False(Item("Mail").CanCopyThumbprint);
+        ShowOnBothScreens(language, "20-key-pairs", workspace, workspace);
+        workspace.Navigator.Go(new EntryPage(workspace, personal.Id, Item("Server").Entry.Id));
+        Assert.Contains(((EntryPage)workspace.Navigator.Current!).Fields, field => field.Label == Texts.Get("field.thumbprint") && field.Shown == copied);
+    });
+
     [Fact]
     public Task A_program_signs_only_after_two_questions_and_a_touch() => Run(async () =>
     {

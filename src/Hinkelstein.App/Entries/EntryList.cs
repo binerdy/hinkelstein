@@ -25,6 +25,12 @@ public sealed partial class EntryList(Workspace workspace) : ObservableObject
     [RelayCommand]
     private Task CopyPasswordAsync(EntryItem item) => this.CopyAsync(item, "password", item.Entry.Password, isSecret: true);
 
+    [RelayCommand]
+    private Task CopyPublicKeyAsync(EntryItem item) => this.CopyAsync(item, "publicKey", item.PublicKey, isSecret: false);
+
+    [RelayCommand]
+    private Task CopyThumbprintAsync(EntryItem item) => this.CopyAsync(item, "thumbprint", item.Thumbprint, isSecret: false);
+
     private Task CopyAsync(EntryItem item, string field, string value, bool isSecret) =>
         new FieldRow(
             Texts.Get($"field.{field}"),

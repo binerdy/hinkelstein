@@ -13,6 +13,8 @@ internal sealed class CertificateChain(IReadOnlyList<X509Certificate> certificat
 {
     public DateTimeOffset ExpiresAt => new(certificates[0].NotAfter);
 
+    public string Thumbprint => Convert.ToHexStringLower(SHA256.HashData(certificates[0].GetEncoded()));
+
     public static CertificateChain Read(string text)
     {
         try
@@ -45,6 +47,8 @@ internal sealed class CertificateChain(IReadOnlyList<X509Certificate> certificat
     public bool BelongsTo(PrivateKey key) => certificates[0].GetPublicKey().Equals(key.PublicKey);
 
     public IReadOnlyList<ReadOnlyMemory<byte>> Export() => [.. certificates.Select(certificate => (ReadOnlyMemory<byte>)certificate.GetEncoded())];
+
+    public string PrintPublicKey() => PemEncoding.WriteString("PUBLIC KEY", certificates[0].CertificateStructure.SubjectPublicKeyInfo.GetDerEncoded());
 
     public string Print() => string.Join('\n', this.Export().Select(certificate => PemEncoding.WriteString("CERTIFICATE", certificate.Span)));
 }

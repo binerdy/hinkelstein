@@ -94,9 +94,15 @@ public sealed class CryptographyTests
 
         Assert.Equal(now.AddYears(50), KeyPair.ExpiryOf(certificate));
         Assert.Equal(now.AddYears(50), KeyPair.ExpiryOf(bare));
+        Assert.Equal(KeyPair.ThumbprintOf(certificate), KeyPair.ThumbprintOf(bare));
         Assert.All(
             [string.Empty, "granite", "MIIB", "MAA=", "MAMCAQE=", "-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\nMAMCAQE=\n-----END CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n!!!\n-----END CERTIFICATE-----", bare[..200], bare[4..]],
-            text => Assert.Null(KeyPair.ExpiryOf(text)));
+            text =>
+            {
+                Assert.Null(KeyPair.ExpiryOf(text));
+                Assert.Empty(KeyPair.ThumbprintOf(text));
+                Assert.Empty(KeyPair.PublicKeyOf(text));
+            });
         for (var length = 0; length < bare.Length; length += 4)
         {
             Assert.Null(KeyPair.ExpiryOf(bare[..length]));
