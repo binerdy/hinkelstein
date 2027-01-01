@@ -36,6 +36,8 @@ A passkey replaces the password: the website asks, you touch your YubiKey, done.
 
 When a website asks, Hinkelstein comes to the front. *In the browser* hands the question back, for example if the passkey is on another device.
 
+**Apps can encrypt with a passkey, too.** An Android app that asks for it (WebAuthn calls this PRF) gets a key of its own, the same one every time, and only after your touch. The key goes only to the app that created the passkey, even if another app claims to be it. If you delete that passkey, whatever the app encrypted with it stays locked. The browser extension does not pass such keys on yet.
+
 > **Or register your YubiKey directly?** For your most important accounts, yes: that key can never be copied. A passkey in Hinkelstein is on all your devices and in your backup, so losing a YubiKey does not lock you out.
 
 ## Other programs on Windows and Linux

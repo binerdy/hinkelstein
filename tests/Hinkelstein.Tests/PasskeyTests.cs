@@ -17,6 +17,7 @@ public sealed class PasskeyTests
 {
     private const string Page = "https://login.mail.example";
     private const string Challenge = "Y2hhbGxlbmdl";
+    private const string Kram = "android:apk-key-hash:kram";
 
     [Fact]
     public async Task A_new_passkey_signs_in_as_a_website_expects_it()
@@ -128,6 +129,70 @@ public sealed class PasskeyTests
     }
 
     [Fact]
+    public async Task An_app_gets_the_same_key_every_time_and_a_different_one_for_other_input()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+
+        var created = Keys(await AskAsApp(obelix.Open, Kram, isNew: true, "notes"));
+        var first = Keys(await AskAsApp(obelix.Open, Kram, isNew: false, "notes", "search"));
+        var second = Keys(await AskAsApp(obelix.Open, Kram, isNew: false, "search"));
+
+        Assert.True((bool?)created!["enabled"]);
+        Assert.Equal((string?)created["results"]!["first"], (string?)first!["results"]!["first"]);
+        Assert.Equal((string?)first["results"]!["second"], (string?)second!["results"]!["first"]);
+        Assert.NotEqual((string?)first["results"]!["first"], (string?)first["results"]!["second"]);
+        var secret = Base64Url.DecodeFromChars(database.Entries.Single().Passkey!.Secret);
+        var salt = SHA256.HashData("WebAuthn PRF\0notes"u8);
+        Assert.Equal(Base64Url.EncodeToString(HMACSHA256.HashData(secret, salt)), (string?)first["results"]!["first"]);
+    }
+
+    [Fact]
+    public async Task Another_app_never_gets_the_key_even_if_it_names_the_same_website()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("Private");
+        await AskAsApp(obelix.Open, Kram, isNew: true, "notes");
+
+        var other = await AskAsApp(obelix.Open, "android:apk-key-hash:other", isNew: false, "notes");
+        var fakePage = await PasskeyDesk.AnswerAsync(new PasskeyPage("https://evil.example"), isNew: false, KeyWish(isNew: false, "notes"), obelix.Open, new Choices(null, null));
+
+        Assert.Equal(PasskeyProblem.None, other.Problem);
+        Assert.Null(Keys(other));
+        Assert.Equal(PasskeyProblem.NotAllowed, fakePage.Problem);
+    }
+
+    [Fact]
+    public async Task A_passkey_made_without_a_key_gives_none_later()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var created = await AskAsApp(obelix.Open, Kram, isNew: true);
+
+        Assert.Null(Keys(created));
+        Assert.Null(database.Entries.Single().Passkey!.Secret);
+        Assert.Null(Keys(await AskAsApp(obelix.Open, Kram, isNew: false, "notes")));
+    }
+
+    [Theory]
+    [InlineData("""{"prf":{"eval":{"first":"?"}}}""")]
+    [InlineData("""{"prf":{"eval":{}}}""")]
+    [InlineData("""{"prf":{"eval":{"first":"eA","second":"?"}}}""")]
+    [InlineData("""{"prf":{"evalByCredential":{"eA":{"first":"?"}}}}""")]
+    [InlineData("""{"prf":5}""")]
+    public async Task Unreadable_input_for_a_key_is_turned_down(string extensions)
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("Private");
+        var wish = JsonNode.Parse(KeyWish(isNew: true))!;
+        wish["extensions"] = JsonNode.Parse(extensions);
+
+        var answer = await PasskeyDesk.AnswerAsync(new PasskeyPage(Kram), isNew: true, wish.ToJsonString(), obelix.Open, new Choices(null, null));
+
+        Assert.Equal(PasskeyProblem.NotAllowed, answer.Problem);
+    }
+
+    [Fact]
     public async Task Programs_cannot_read_a_passkey()
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");
@@ -161,6 +226,23 @@ public sealed class PasskeyTests
 
     private static Task<ShellAnswer> Ask(OpenVault vault, PasskeyRequest request, Choices? choices = null) =>
         ShellDesk.AnswerAsync(request, vault, choices ?? new Choices(null, null));
+
+    private static Task<PasskeyResult> AskAsApp(OpenVault vault, string app, bool isNew, params string[] inputs) =>
+        PasskeyDesk.AnswerAsync(new PasskeyPage(app), isNew, KeyWish(isNew, inputs), vault, new Choices(null, null));
+
+    private static string KeyWish(bool isNew, params string[] inputs)
+    {
+        var wish = JsonNode.Parse(isNew ? Wish("kram.example", "obelix", null) : $$"""{"challenge":"{{Challenge}}","rpId":"kram.example"}""")!;
+        var printed = inputs.Select(input => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(input))).ToList();
+        if (printed.Count > 0)
+        {
+            wish["extensions"] = new JsonObject { ["prf"] = new JsonObject { ["eval"] = new JsonObject { ["first"] = printed[0], ["second"] = printed.ElementAtOrDefault(1) } } };
+        }
+
+        return wish.ToJsonString();
+    }
+
+    private static JsonNode? Keys(PasskeyResult result) => JsonNode.Parse(result.Answer)!["clientExtensionResults"]!["prf"];
 
     private static string Wish(string? site, string userName, string? known) => JsonSerializer.Serialize(new
     {

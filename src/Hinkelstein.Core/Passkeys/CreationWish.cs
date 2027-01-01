@@ -6,7 +6,8 @@ internal sealed record CreationWish(
     CreationWish.Website? Rp,
     CreationWish.Account? User,
     IReadOnlyList<CreationWish.Kind>? PubKeyCredParams,
-    IReadOnlyList<KnownPasskey>? ExcludeCredentials)
+    IReadOnlyList<KnownPasskey>? ExcludeCredentials,
+    PasskeyExtensions? Extensions)
 {
     internal sealed record Website(string? Id, string? Name);
 
