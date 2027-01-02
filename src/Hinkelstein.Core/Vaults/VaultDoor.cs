@@ -16,13 +16,19 @@ public sealed class VaultDoor(Vault vault, ISecurityKey securityKey) : IDisposab
 
     public async Task<OpenVault> UnlockAsync(CancellationToken cancellation)
     {
-        var opened = await vault.UnlockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(false);
+        var opened = await vault.UnlockAsync(new YubiKeyOpener(securityKey), cancellation).ConfigureAwait(true);
         opened.Keys.NoteFirmware();
         return this.Enter(opened);
     }
 
     public OpenVault Enter(OpenVault opened)
     {
+        // Something may have arrived since it was read, and its notice ends here.
+        if (!opened.IsResting && !opened.IsOutdated)
+        {
+            opened.Refresh();
+        }
+
         this.Open?.Dispose();
         this.Open = opened;
         this.HasNews = false;

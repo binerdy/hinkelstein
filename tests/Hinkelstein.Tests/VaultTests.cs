@@ -117,6 +117,27 @@ public sealed class VaultTests
     }
 
     [Fact]
+    public async Task What_arrives_while_the_vault_wakes_is_not_missed()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("Private");
+        using var door = new VaultDoor(obelix.Vault, obelix.YubiKey);
+        door.Enter(await obelix.UnlockWith(obelix.YubiKey));
+        door.Rest();
+        using var screen = new HeldContext();
+
+        var waking = screen.Start(() => door.WakeAsync(new SlowOpener(obelix.YubiKey), default));
+        var finish = screen.Next();
+        obelix.Open.Databases.All[0].Add(Mail);
+        door.NoteNews();
+        finish();
+        await waking;
+
+        Assert.False(door.HasNews);
+        Assert.Equal("Mail", Assert.Single(door.Open!.Databases.All[0].Entries).Title);
+    }
+
+    [Fact]
     public async Task A_foreign_YubiKey_does_not_open_the_vault()
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");

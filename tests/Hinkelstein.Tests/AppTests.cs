@@ -172,9 +172,8 @@ public sealed class AppTests : IDisposable
         Assert.Equal(Texts.Get("sync.news"), shown.Detail);
         Assert.False(shown.Conflicts.IsAny);
         ShowOnBothScreens(language, "13-sync-news", laptop, phone);
-        await ShowNewsAsync(shown, scanning);
+        await ShowNewsUntilAsync(Texts.Get("sync.decide"), shown, scanning);
         Assert.True(shown.Conflicts.IsAny && scanning.Conflicts.IsAny);
-        Assert.Equal(Texts.Get("sync.decide"), shown.Detail);
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Phone", StringComparison.Ordinal));
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Laptop", StringComparison.Ordinal));
         ShowOnBothScreens(language, "13-sync", laptop, phone);
@@ -185,8 +184,7 @@ public sealed class AppTests : IDisposable
         var kept = scanning.Conflicts.Cards.Single().Rows.Single(row => row.Opened == "basalt");
         await scanning.Conflicts.KeepCommand.ExecuteAsync(kept);
         await UntilAsync(() => shown.HasNews);
-        await ShowNewsAsync(shown, scanning);
-        await UntilAsync(() => shown.Detail == Texts.Get("sync.same") && scanning.Detail == Texts.Get("sync.same"));
+        await ShowNewsUntilAsync(Texts.Get("sync.same"), shown, scanning);
 
         Assert.False(shown.Conflicts.IsAny);
         Assert.Equal("basalt", (await OpenAsync(laptop)).Password);
@@ -1097,11 +1095,18 @@ public sealed class AppTests : IDisposable
         return entry!;
     }
 
-    private static async Task ShowNewsAsync(params IEnumerable<SyncPage> pages)
+    // Changes may arrive one by one.
+    private static async Task ShowNewsUntilAsync(string detail, params SyncPage[] pages)
     {
-        foreach (var page in pages)
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (pages.Any(page => page.HasNews || page.Detail != detail))
         {
-            await page.ShowNewsCommand.ExecuteAsync(null);
+            foreach (var page in pages.Where(page => page.HasNews))
+            {
+                await page.ShowNewsCommand.ExecuteAsync(null);
+            }
+
+            await Task.Delay(20, timeout.Token);
         }
     }
 
