@@ -65,8 +65,9 @@
       <TextBlock Classes="heading" Text="{f:Text settings.security}" />
       <Border Classes="card">
         <StackPanel Classes="form" Spacing="10">
-          <TextBlock Text="{f:Text settings.lockAfter}" Margin="4,0,0,-4" />
+          <TextBlock Text="{Binding LockTimeText}" Margin="4,0,0,-4" />
           <ComboBox ItemsSource="{Binding LockTimes}" SelectedItem="{Binding LockTime}" DisplayMemberBinding="{Binding Name, x:DataType=settings:Option}" />
+          <TextBlock Classes="soft" Text="{Binding LockTimeHelp}" />
           <ToggleSwitch IsChecked="{Binding AnswersPrograms}" Content="{f:Text settings.programs}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
           <ToggleSwitch IsChecked="{Binding AnswersSsh}" Content="{f:Text settings.ssh}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />
           <ToggleSwitch IsChecked="{Binding AnswersSigning}" Content="{f:Text settings.signing}" OnContent="" OffContent="" IsVisible="{Binding HasShell}" />

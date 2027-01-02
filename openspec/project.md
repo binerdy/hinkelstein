@@ -39,6 +39,11 @@ Features sit at the top and read like the thing a person does; `Foundation` belo
 FIDO2 `hmac-secret` with PIN and touch. The answer becomes a hybrid key pair, and the vault key is sealed for it. So keys
 can be added and replaced without every YubiKey being present.
 
+### The list stays open, the keys do not
+After every touch the vault rests: what may stay is an allowlist (names, user names, websites, public halves), every key is
+wiped, and writing is refused. Each secret and each change wakes it for one deed. The list closes when the screen locks, or
+after the idle time where the platform cannot tell. The recovery code is the exception: no YubiKey is there to ask again.
+
 ### One release, one touch
 A request from autofill, browser, `hink` or SSH opens the vault for one entry and leaves it locked.
 Destructive actions and exports take a `Confirmation`, which only the YubiKey creates and which works once.

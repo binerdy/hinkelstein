@@ -1,43 +1,53 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Hinkelstein.App.Foundation;
 using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.App.Entries;
 
-public sealed partial class FieldRow(string label, string value, bool isSecret, Action<UseKind> used, SecretClipboard clipboard, Activity activity) : ObservableObject
+// Without a value, the YubiKey has to open the entry first. That fills in the value, or returns false if the user changed their mind.
+public sealed partial class FieldRow(string name, string label, bool isSecret, Func<UseKind, Task<bool>> open, Func<string, string, Task> copy) : ObservableObject
 {
     private const string Hidden = "••••••••••••";
+
+    public string Name => name;
 
     public string Label => label;
 
     public bool IsSecret => isSecret;
 
-    public string Shown => isSecret && !this.IsRevealed ? Hidden : value;
+    public bool CanReveal => isSecret || this.Value is null;
+
+    public string Shown => this.Value is null || (isSecret && !this.IsRevealed) ? Hidden : this.Value;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shown), nameof(CanReveal))]
+    public partial string? Value { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Shown))]
     public partial bool IsRevealed { get; private set; }
 
-    [RelayCommand]
-    private void Reveal()
+    public void Fill(string? value)
     {
-        this.IsRevealed = !this.IsRevealed;
-        if (this.IsRevealed)
+        this.Value = value;
+        this.IsRevealed &= value is not null;
+    }
+
+    [RelayCommand]
+    private async Task RevealAsync()
+    {
+        if (this.Value is not null || await open(UseKind.Revealed))
         {
-            used(UseKind.Revealed);
+            this.IsRevealed = !this.IsRevealed;
         }
     }
 
     [RelayCommand]
     private async Task CopyAsync()
     {
-        await clipboard.CopyAsync(value);
-        if (isSecret)
+        if (this.Value is not null || await open(UseKind.Copied))
         {
-            used(UseKind.Copied);
+            await copy(label, this.Value ?? string.Empty);
         }
-
-        activity.Tell(Texts.Format("entry.copied", label, (int)SecretClipboard.Lifetime.TotalSeconds));
     }
 }

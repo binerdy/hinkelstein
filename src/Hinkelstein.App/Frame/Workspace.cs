@@ -46,8 +46,6 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Activity.PropertyChanged += (_, _) => this.LockIfUserLeftMeanwhile();
     }
 
-    public event EventHandler? VaultChanged;
-
     public event EventHandler? SettingsChanged;
 
     public IPlatform Platform { get; }
@@ -78,6 +76,8 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public bool IsOpen => this.Door?.Open is not null;
 
+    public bool HasNews => this.Door?.HasNews == true;
+
     public bool IsBackupFailing { get; private set; }
 
     internal ISecurityKey SecurityKey { get; }
@@ -91,6 +91,9 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     };
 
     private bool IsWaiting => this.Navigator.Current?.IsWaiting == true;
+
+    // A list without keys may stay while the user is somewhere else, as long as something notices when they are gone for good.
+    private bool MayKeepList => this.IsOpen && this.Open.IsResting && this.Platform.NoticesScreenLock && !this.Platform.IsScreenLocked;
 
     public void Start()
     {
@@ -111,6 +114,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     public void Use(Vault vault)
     {
         this.Door = new VaultDoor(vault, this.SecurityKey);
+        this.Door.Changed += (_, _) => this.OnPropertyChanged(nameof(this.HasNews));
         vault.Erased += (_, _) => Dispatcher.UIThread.Post(() => _ = this.LetGoAsync(vault));
         this.OnPropertyChanged(nameof(this.Door));
         this.StartSync(vault);
@@ -128,12 +132,18 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
 
     public async Task UnlockAsync()
     {
-        if (await this.Activity.TouchAsync(async cancellation => await this.Door!.UnlockAsync(cancellation)) && this.IsOpen)
+        var isDone = await this.Activity.TouchAsync(async cancellation =>
+        {
+            await this.Door!.UnlockAsync(cancellation);
+            this.Door.Rest();
+        });
+        if (isDone && this.IsOpen)
         {
             this.Enter(isByRecoveryCode: false);
         }
     }
 
+    // Whoever has lost every YubiKey cannot type the code for every password, so this time everything stays open until it locks.
     public async Task UnlockAsync(string recoveryCode)
     {
         var isDone = await this.Activity.RunAsync("busy.open", async cancellation =>
@@ -178,13 +188,30 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.idleLock.NoteActivity();
     }
 
-    // Every change goes through here, so linked devices hear about it at once.
-    public void Change(Action<OpenVault> change)
+    // The app was hidden, and its clock may have stood still.
+    public void NoteReturn() => this.idleLock.Check();
+
+    // Every change goes through here, so linked devices hear about it at once. False if the user changed their mind.
+    public Task<bool> ChangeAsync(Action<OpenVault> change) => this.WakeAsync(_ =>
     {
         change(this.Open);
-        this.Sync?.NoteChange();
-        this.Navigator.Current?.Refresh();
-        this.VaultChanged?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    });
+
+    // Opens the vault for one deed that needs more than the list.
+    public async Task<bool> WakeAsync(Func<CancellationToken, Task> deed)
+    {
+        var isDone = await (this.Open.IsResting
+            ? this.WakeAsync(new YubiKeyOpener(this.SecurityKey), (_, cancellation) => deed(cancellation))
+            : this.Activity.RunAsync("busy.open", deed));
+        this.ShowChange(isDone);
+        return isDone;
+    }
+
+    public async Task CopyAsync(string label, string value)
+    {
+        await this.Clipboard.CopyAsync(value);
+        this.Activity.Tell(Texts.Format("entry.copied", label, (int)SecretClipboard.Lifetime.TotalSeconds));
     }
 
     public Task<bool> AskAsync(Question question) => this.Dialogs.AskAsync(question, CancellationToken.None);
@@ -209,13 +236,15 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
             return false;
         }
 
-        var isDone = await this.Activity.TouchAsync(async cancellation =>
-            await action(await this.Open.ConfirmAsync(opener, cancellation), cancellation));
-        if (isDone && this.IsOpen)
+        if (!this.IsOpen)
         {
-            this.Change(_ => { });
+            return false;
         }
 
+        var isDone = await (this.Open.IsResting
+            ? this.WakeAsync(opener, action)
+            : this.Activity.TouchAsync(async cancellation => await action(await this.Open.ConfirmAsync(opener, cancellation), cancellation)));
+        this.ShowChange(isDone);
         return isDone;
     }
 
@@ -226,7 +255,29 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
             return Task.CompletedTask;
         });
 
-    public void TrustYubiKeyAgain() => this.isOpenedByRecoveryCode = false;
+    public void TrustYubiKeyAgain()
+    {
+        this.isOpenedByRecoveryCode = false;
+        this.Door?.Rest();
+    }
+
+    // Nobody is looking any more. Secrets go, and the list stays only where the screen lock protects it.
+    public void PutAway()
+    {
+        if (this.Files.IsPicking || this.Activity.IsBusy)
+        {
+            return;
+        }
+
+        if (this.MayKeepList)
+        {
+            this.Navigator.Current?.Forget();
+        }
+        else
+        {
+            this.Lock();
+        }
+    }
 
     public async Task BackUpIfDueAsync()
     {
@@ -286,6 +337,33 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         return client;
     }
 
+    private Task<bool> WakeAsync(IVaultOpener opener, Func<Confirmation, CancellationToken, Task> deed) => this.Activity.TouchAsync(async cancellation =>
+    {
+        var confirmation = await this.Door!.WakeAsync(opener, cancellation);
+        try
+        {
+            await deed(confirmation, cancellation);
+        }
+        finally
+        {
+            this.Door?.Rest();
+        }
+    });
+
+    // Every touch also reads what other devices have changed, so the page is out of date even if the deed failed.
+    private void ShowChange(bool isDone)
+    {
+        if (isDone)
+        {
+            this.Sync?.NoteChange();
+        }
+
+        if (this.IsOpen)
+        {
+            this.Navigator.Current?.Refresh();
+        }
+    }
+
     // Whoever has lost every YubiKey has only the recovery code to confirm with.
     private async Task<IVaultOpener?> ChooseOpenerAsync()
     {
@@ -328,6 +406,7 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
         this.Door = null;
         this.OnPropertyChanged(nameof(this.Door));
         this.OnPropertyChanged(nameof(this.IsOpen));
+        this.OnPropertyChanged(nameof(this.HasNews));
         this.Navigator.Start(new WelcomePage(this));
         if (this.Sync is { } sync)
         {
@@ -352,7 +431,11 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         if (this.IsOpen)
         {
-            this.Open.Refresh();
+            if (!this.Open.IsResting)
+            {
+                this.Open.Refresh();
+            }
+
             this.Navigator.Current?.Refresh();
         }
 
@@ -375,9 +458,15 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
                 return;
             }
 
-            this.Open.Refresh();
-            this.VaultChanged?.Invoke(this, EventArgs.Empty);
-            this.Navigator.Current?.Refresh();
+            if (this.Open.IsResting)
+            {
+                this.Door!.NoteNews();
+            }
+            else
+            {
+                this.Open.Refresh();
+                this.Navigator.Current?.Refresh();
+            }
         }
 
         this.Navigator.Current?.NotePresence();
@@ -404,9 +493,9 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
     {
         this.idleLock.NoteActivity();
         this.hasLeft = true;
-        if (!this.IsWaiting)
+        if (!this.IsWaiting && !this.MayKeepList)
         {
-            this.LockWhenUnattended();
+            this.PutAway();
         }
     }
 
@@ -419,22 +508,14 @@ public sealed class Workspace : ObservableObject, IAsyncDisposable
             this.Activity.Cancel();
         }
 
-        this.LockWhenUnattended();
+        this.PutAway();
     }
 
     private void LockIfUserLeftMeanwhile()
     {
-        if (this.Platform.IsAway && !this.IsWaiting)
+        if ((this.Platform.IsAway || this.Platform.IsScreenLocked) && !this.IsWaiting && !this.MayKeepList)
         {
-            this.LockWhenUnattended();
-        }
-    }
-
-    private void LockWhenUnattended()
-    {
-        if (!this.Files.IsPicking && !this.Activity.IsBusy)
-        {
-            this.Lock();
+            this.PutAway();
         }
     }
 }

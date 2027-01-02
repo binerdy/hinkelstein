@@ -90,7 +90,7 @@ public sealed partial class OverviewPage(Workspace workspace) : Page
         var question = new Question { Title = Texts.Get("overview.add"), InputLabel = Texts.Get("name"), Accept = Texts.Get("create") };
         if (await workspace.AskAsync(question) && question.Input.Trim().Length > 0)
         {
-            workspace.Change(vault => vault.Databases.Create(question.Input));
+            await workspace.ChangeAsync(vault => vault.Databases.Create(question.Input));
         }
     }
 

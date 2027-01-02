@@ -52,6 +52,20 @@ A website wants something special? Open **Advanced** below the button. What you 
 
 Every entry has a **history**: who created, changed, viewed, copied or used it, on which device, and when. People appear with the name from their settings. Without a name you see a short ID that comes from their key, so nobody can pretend to be someone else.
 
-## It locks itself
+## The list stays open, the secrets do not
 
-Hinkelstein locks when you leave the app, when the screen locks, and after one minute without use (you can choose up to five). While locked it still syncs and backs up, because it needs no passwords for that. A forgotten question does not keep it open: after three minutes it is cancelled.
+Touch your YubiKey once and the list opens: names, groups, user names, websites, public keys and certificates. **Everything secret needs PIN and touch again.**
+
+| Without the YubiKey | With PIN and touch |
+| --- | --- |
+| search, open an entry, copy a user name, a website, a public key or a thumbprint | see or copy passwords, notes, private keys, recovery keys and files |
+| sync and back up | sign, fill in a login |
+| | add, change, delete, share |
+
+- **One touch opens one entry.** It closes when you leave it, or after one minute without use (you can choose up to five under **Settings**).
+- **Changing an entry takes two touches:** one to open it, one to save. A form nobody uses closes without saving.
+- **The list closes when the screen locks**, when you press **Lock**, and when you quit. Switching to another app leaves it open.
+- **On Linux**, Hinkelstein cannot tell when the screen locks. There the list also closes after the time without use.
+- **Opened with the recovery code?** Then there is no YubiKey to ask, so everything is open until it locks: after the time without use, when the screen locks, or on a phone when you switch to another app.
+
+Even when the list is closed, Hinkelstein syncs and backs up, because it needs no secrets for that. A forgotten question is cancelled after three minutes.

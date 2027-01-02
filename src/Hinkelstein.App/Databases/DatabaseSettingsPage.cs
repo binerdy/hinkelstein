@@ -52,17 +52,16 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
     }
 
     [RelayCommand]
-    private void Rename()
+    private async Task RenameAsync()
     {
-        if (this.Name.Trim().Length > 0)
+        if (this.Name.Trim().Length > 0 && await workspace.ChangeAsync(vault => vault.Databases.Find(id)!.Rename(this.Name)))
         {
-            workspace.Change(vault => vault.Databases.Find(id)!.Rename(this.Name));
             workspace.Activity.Tell(Texts.Get("saved"));
         }
     }
 
     [RelayCommand]
-    private void SaveRules()
+    private async Task SaveRulesAsync()
     {
         if (!this.Rules.IsUsable)
         {
@@ -70,8 +69,10 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
             return;
         }
 
-        workspace.Change(vault => vault.Databases.Find(id)!.UseRecipe(this.Rules.Recipe));
-        workspace.Activity.Tell(Texts.Get("saved"));
+        if (await workspace.ChangeAsync(vault => vault.Databases.Find(id)!.UseRecipe(this.Rules.Recipe)))
+        {
+            workspace.Activity.Tell(Texts.Get("saved"));
+        }
     }
 
     [RelayCommand]
@@ -102,7 +103,7 @@ public sealed partial class DatabaseSettingsPage(Workspace workspace, string id)
     private void OpenEntry(EntryItem item) => workspace.Navigator.Go(new EntryPage(workspace, id, item.Entry.Id));
 
     [RelayCommand]
-    private void Restore(EntryItem item) => workspace.Change(vault => vault.Databases.Find(id)!.Restore(item.Entry.Id));
+    private Task RestoreAsync(EntryItem item) => workspace.ChangeAsync(vault => vault.Databases.Find(id)!.Restore(item.Entry.Id));
 
     [RelayCommand]
     private Task EmptyRecycleBinAsync() => workspace.ConfirmAsync(

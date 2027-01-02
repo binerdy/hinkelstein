@@ -13,7 +13,7 @@
 
 ## Export databases
 
-**Overview → Export** writes the databases you tick into one encrypted file. **Import** next to it reads it again. **Settings → Exports and imports** sets the folder where both start.
+**Overview → Export** writes the databases you tick into one encrypted file. **Import** next to it reads it again and asks for the YubiKey twice: once for your vault, once for the file. **Settings → Exports and imports** sets the folder where both start.
 
 There is no readable export, on purpose. A file with all your passwords is exactly what an attacker wishes for.
 

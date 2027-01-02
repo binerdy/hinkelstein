@@ -6,6 +6,7 @@ using Hinkelstein.App.Frame;
 using Hinkelstein.Core.Devices;
 using Hinkelstein.Core.Foundation.Tunnels;
 using Hinkelstein.Core.Syncing;
+using Hinkelstein.Core.Vaults;
 
 namespace Hinkelstein.App.Devices;
 
@@ -72,6 +73,15 @@ public sealed partial class LinkPage : Page, IDisposable
 
     public override void Leave() => this.Dispose();
 
+    // The code is a secret.
+    public override void Forget()
+    {
+        if (this.HasCode)
+        {
+            this.workspace.Navigator.Back();
+        }
+    }
+
     public void Dispose()
     {
         if (this.workspace.Sync is { } hub)
@@ -93,7 +103,7 @@ public sealed partial class LinkPage : Page, IDisposable
     public async Task ShowCodeAsync()
     {
         this.offer?.Dispose();
-        var shown = this.offer = new LinkOffer(this.workspace.Open, this.workspace.Sync);
+        var shown = this.offer = new LinkOffer(this.workspace.Open, this.workspace.Sync, this.OpenAsync);
         var linking = this.LinkAsync(shown);
         this.Code = shown.Code;
         this.State = LinkState.Near;
@@ -148,6 +158,14 @@ public sealed partial class LinkPage : Page, IDisposable
         }
     }
 
+    // Both users have agreed, so now the YubiKey lets the other device in.
+    private Task<LinkedDevice> OpenAsync(Func<OpenVault, Task<LinkedDevice>> link) => Dispatcher.UIThread.InvokeAsync(async () =>
+    {
+        LinkedDevice? linked = null;
+        var isDone = await this.workspace.WakeAsync(async _ => linked = await link(this.workspace.Open));
+        return isDone ? linked! : throw new LinkRefusedException("The YubiKey did not confirm it.");
+    });
+
     private async Task LinkAsync(LinkOffer shown)
     {
         var end = LinkState.Failed;
@@ -171,7 +189,6 @@ public sealed partial class LinkPage : Page, IDisposable
             this.State = end;
             if (end == LinkState.Linked)
             {
-                this.workspace.Change(vault => vault.Refresh());
                 this.ShowProgress();
             }
         }

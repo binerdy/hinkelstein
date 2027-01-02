@@ -67,7 +67,7 @@ public sealed partial class SecurityKeysPage(Workspace workspace) : Page
         var question = new Question { Title = Texts.Get("keys.rename"), InputLabel = Texts.Get("name"), Input = row.Name, Accept = Texts.Get("save") };
         if (await workspace.AskAsync(question) && question.Input.Trim().Length > 0)
         {
-            workspace.Change(vault => vault.Keys.Rename(row.Slot.Id, question.Input));
+            await workspace.ChangeAsync(vault => vault.Keys.Rename(row.Slot.Id, question.Input));
         }
     }
 

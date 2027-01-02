@@ -37,4 +37,12 @@ internal sealed class Record(string id, string kind)
             field.Apply(change.Stamp, write, author);
         }
     }
+
+    public void Withhold(Func<string, string, string?, string?> shorten)
+    {
+        foreach (var (name, field) in this.fields)
+        {
+            field.Withhold(value => shorten(kind, name, value));
+        }
+    }
 }

@@ -15,6 +15,7 @@ internal sealed class RecordDatabase : IDisposable
     private readonly Dictionary<string, int> counted = [];
     private readonly HashSet<(string Device, int Index)> gaps = [];
     private readonly Dictionary<RecordKey, List<(string Device, int Index)>> places = [];
+    private bool isResting;
 
     public RecordDatabase(SealedDatabase files, KeyChain keys, DeviceIdentity device, StampClock clock, IRights rights)
     {
@@ -67,6 +68,7 @@ internal sealed class RecordDatabase : IDisposable
 
     public void Refresh()
     {
+        this.RequireKeys();
         var authors = this.Files.Lengths.Keys.ToLookup(author => this.rights.Decides(this.PersonOf(author)));
         this.ReplayAll(authors[true]);
         if (authors[false].Any(author => this.counted.TryGetValue(author, out var before) && before != this.CountedChangesOf(author)))
@@ -80,10 +82,27 @@ internal sealed class RecordDatabase : IDisposable
         this.EraseBodiesOfPurgedRecords();
     }
 
+    // Without keys it can only be read, and only what the function leaves over.
+    public void Rest(Func<string, string, string?, string?> shorten)
+    {
+        this.isResting = true;
+        this.Keys.Dispose();
+        this.Book.Withhold(shorten);
+    }
+
     public void Dispose() => this.Keys.Dispose();
+
+    private void RequireKeys()
+    {
+        if (this.isResting)
+        {
+            throw new InvalidOperationException("This needs the YubiKey.");
+        }
+    }
 
     private void Append(Change change)
     {
+        this.RequireKeys();
         var log = this.Files.Log(this.device.Id);
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(change, CoreJson.Default.Change);
         var sealedChange = SealedChange.Create(

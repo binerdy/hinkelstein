@@ -44,8 +44,8 @@ public sealed record KeyPair(string PrivateKey, string PublicKey)
     // Empty if the text holds no certificate.
     public static string PublicKeyOf(string certificate) => Find(certificate, chain => chain.PrintPublicKey()) ?? string.Empty;
 
-    // The one-line form that servers and Git hosts ask for.
-    public static string PrintForSsh(string privateKey) => new SshKey(Foundation.Cryptography.PrivateKey.Read(privateKey)).PrintPublic();
+    // The one-line form that servers and Git hosts ask for, made from either half of the pair.
+    public static string PrintForSsh(string key) => SshKey.PrintPublic(Foundation.Cryptography.PrivateKey.ReadPublic(key));
 
     private static T? Find<T>(string certificate, Func<CertificateChain, T> wanted)
     {

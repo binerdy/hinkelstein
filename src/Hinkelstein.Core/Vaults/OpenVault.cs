@@ -21,6 +21,9 @@ public sealed class OpenVault : IDisposable
     // True after another device changed the YubiKeys; the vault then has to be unlocked again.
     public bool IsOutdated => this.Session.IsOutdated;
 
+    // Only names are left; everything else needs the YubiKey again.
+    public bool IsResting => this.Session.IsResting;
+
     public UserProfile Profile { get; }
 
     public DatabaseShelf Databases { get; }
@@ -50,6 +53,8 @@ public sealed class OpenVault : IDisposable
 
         this.Devices.UpdateLinks();
     }
+
+    public void Rest() => this.Session.Rest();
 
     public void Dispose() => this.Session.Dispose();
 }

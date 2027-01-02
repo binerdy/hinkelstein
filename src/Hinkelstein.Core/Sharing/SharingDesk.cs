@@ -22,7 +22,7 @@ public sealed class SharingDesk
     {
         var shared = this.RequireMine(database);
         var friend = this.session.Keyring.Devices.First(known => known.Certificate.Device == device && !known.IsRemoved);
-        if (friend.Certificate.Person == this.session.Person.Id)
+        if (friend.Certificate.Person == this.session.PersonId)
         {
             throw new InvalidOperationException("Your own devices do not need an invitation.");
         }
@@ -57,12 +57,12 @@ public sealed class SharingDesk
         }
 
         return [.. shared.Entries.Where(entry =>
-            entry.Password.Length > 0 && shared.HistoryOf(entry.Id).First(edit => edit.Field == "password").At <= dismissal)];
+            entry.HasPassword && shared.HistoryOf(entry.Id).First(edit => edit.Field == "password").At <= dismissal)];
     }
 
     internal void AcceptInvitations()
     {
-        foreach (var invitation in this.session.Vault.Invitations().Where(invitation => invitation.Recipient == this.session.Person.Id))
+        foreach (var invitation in this.session.Vault.Invitations().Where(invitation => invitation.Recipient == this.session.PersonId))
         {
             if (this.IsForMe(invitation) && invitation.TryOpenKeys(this.session.Person) is { } keys)
             {

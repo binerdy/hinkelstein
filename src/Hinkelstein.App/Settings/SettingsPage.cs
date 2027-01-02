@@ -35,6 +35,10 @@ public sealed partial class SettingsPage : Page
 
     public IReadOnlyList<Option> LockTimes { get; } = [.. new[] { 1, 2, 5 }.Select(minutes => new Option(Texts.Format("settings.minutes", minutes), minutes))];
 
+    public string LockTimeText => Texts.Get(this.workspace.Platform.NoticesScreenLock ? "settings.hideAfter" : "settings.lockAfter");
+
+    public string LockTimeHelp => Texts.Get(this.workspace.Platform.NoticesScreenLock ? "settings.hideHelp" : "settings.lockHelp");
+
     public bool HasShell => this.workspace.Platform.HasShell;
 
     public bool CanFill => this.workspace.Platform.CanFill;
@@ -88,15 +92,11 @@ public sealed partial class SettingsPage : Page
         _ = this.Tunnels.FindAsync(CancellationToken.None);
     }
 
-    public override void Leave() => this.SaveUserName();
-
     [RelayCommand]
-    private void SaveUserName()
+    private async Task SaveUserNameAsync()
     {
-        if (this.workspace.IsOpen && this.UserName.Trim() != this.workspace.Open.Profile.UserName)
+        if (this.UserName.Trim() != this.workspace.Open.Profile.UserName && await this.workspace.ChangeAsync(vault => vault.Profile.Rename(this.UserName)))
         {
-            this.workspace.Open.Profile.Rename(this.UserName);
-            this.workspace.Sync?.NoteChange();
             this.workspace.Activity.Tell(Texts.Get("saved"));
         }
     }

@@ -1,5 +1,4 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.Core.Foundation.Records;
 
@@ -11,20 +10,26 @@ public sealed partial class ConflictRow(string name, FieldVersion version, strin
 
     public string Field => name;
 
-    public FieldVersion Version => version;
+    public Stamp Stamp => version.Stamp;
 
     public string Description => Texts.Format("conflict.version", Texts.Get($"field.{name}"), who, Texts.Ago(version.Stamp.Time));
 
-    public bool CanReveal => this.IsSecret && !isUseOnly && name != "passkey";
+    public bool CanReveal => name != "passkey" && (this.IsSecret ? !isUseOnly : this.IsWithheld);
 
-    public string Value => this.IsSecret && !this.IsRevealed ? Hidden : version.Value ?? string.Empty;
+    // Only the YubiKey brings the value.
+    public bool IsWithheld => version.IsWithheld && this.Opened is null;
+
+    public string Value => this.IsWithheld || (this.IsSecret && !this.IsRevealed) ? Hidden : this.Opened ?? version.Value ?? string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Value), nameof(CanReveal))]
+    public partial string? Opened { get; internal set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Value))]
-    public partial bool IsRevealed { get; private set; }
+    public partial bool IsRevealed { get; internal set; }
 
     private bool IsSecret => name is "password" or "privateKey" or "passkey";
 
-    [RelayCommand]
-    private void Reveal() => this.IsRevealed = this.CanReveal && !this.IsRevealed;
+    public bool IsSameAs(ConflictRow other) => other.Field == name && other.Stamp == this.Stamp;
 }

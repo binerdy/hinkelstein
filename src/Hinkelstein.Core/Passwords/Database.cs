@@ -100,6 +100,14 @@ public sealed partial class Database : IDisposable
 
     public void ResolveConflict(string entry, string field, string? value) => this.Records.Write(entry, Entry.RecordKind, (field, value));
 
+    public void ResolveConflict(string entry, string field, Stamp kept)
+    {
+        if (this.Find(entry)?.Conflicts.FirstOrDefault(conflict => conflict.Field == field)?.Versions.FirstOrDefault(version => version.Stamp == kept) is { } version)
+        {
+            this.ResolveConflict(entry, field, version.Value);
+        }
+    }
+
     public void MoveToRecycleBin(string entry) => this.Records.Write(entry, Entry.RecordKind, ("deleted", "yes"));
 
     public void Restore(string entry) => this.Records.Write(entry, Entry.RecordKind, ("deleted", null));
@@ -140,7 +148,7 @@ public sealed partial class Database : IDisposable
     public IReadOnlyList<EntryEdit> HistoryOf(string entry) =>
         [.. (this.Records.Book.Find(Entry.RecordKind, entry)?.Fields ?? new Dictionary<string, Field>())
             .SelectMany(field => field.Value.Versions.Select(version => (Field: field.Key, Version: version)))
-            .Where(edit => edit.Version.Value is not (null or ""))
+            .Where(edit => edit.Version.IsWithheld || edit.Version.Value is not (null or ""))
             .OrderByDescending(edit => edit.Version.Stamp)
             .Select(edit => new EntryEdit(
                 edit.Field, edit.Version.Value, edit.Version.Stamp.Time, edit.Version.Author, this.NameOf(edit.Version.Author)))];
@@ -213,6 +221,8 @@ public sealed partial class Database : IDisposable
     // Ids come from other people too and become names of folders.
     internal static bool IsId(string? id) => id is not null && Id32().IsMatch(id);
 
+    internal void Rest() => this.Records.Rest(WithoutSecrets);
+
     internal void IntroduceMe(string userName)
     {
         if (this.CanWrite)
@@ -224,6 +234,21 @@ public sealed partial class Database : IDisposable
     private static DateTimeOffset? Latest(IEnumerable<DateTimeOffset> times) => times.Max(time => (DateTimeOffset?)time);
 
     private static string AttachmentContext(string id) => $"attachment|{id}";
+
+    // Everything not known to be harmless counts as a secret.
+    private static string? WithoutSecrets(string kind, string field, string? value) => (kind, field) switch
+    {
+        (InfoKind or UseRecordKind or PersonKind or Members.RecordKind, _) => value,
+        (AttachmentKind, "entry" or "name" or "size" or "file") => value,
+        (Entry.RecordKind, "kind" or "title" or "group" or "userName" or "website" or "useOnly" or "deleted") => value,
+        (Entry.RecordKind, "certificate") when KeyPair.ExpiryOf(value!) is not null && !HoldsPrivateKey(value!) => value,
+        (Entry.RecordKind, "publicKey") when !HoldsPrivateKey(value!) => value,
+        (Entry.RecordKind, "passkey") => Passkey.Read(value)?.WithoutSecrets().Print(),
+        _ => null,
+    };
+
+    // People paste whole files, and some contain more than their name says.
+    private static bool HoldsPrivateKey(string text) => text.Contains("PRIVATE KEY", StringComparison.Ordinal);
 
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex Id32();

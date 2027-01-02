@@ -73,7 +73,15 @@ internal sealed class Keyring(RecordDatabase records) : IDisposable
             ("removed", device.IsRemoved ? "yes" : null),
             ("farewell", device.Farewell is null ? null : JsonSerializer.Serialize(device.Farewell, VaultJson.Default.Farewell)));
 
+    public void Rest() => records.Rest(WithoutSecrets);
+
     public void Dispose() => records.Dispose();
+
+    private static string? WithoutSecrets(string kind, string field, string? value) => (kind, field) switch
+    {
+        (Me, "name") or (KeyKind, "database" or "id") or (DatabaseKind or DeviceKind, _) => value,
+        _ => null,
+    };
 
     private static KeyringDevice ToDevice(Record record) =>
         new(

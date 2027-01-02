@@ -65,6 +65,9 @@ internal sealed partial class KeyChain : IDisposable
         {
             key.Dispose();
         }
+
+        // An erased key is all zeros, and nothing may ever be encrypted with that.
+        this.keys.Clear();
     }
 
     [GeneratedRegex("^[0-9]{19}-[0-9A-Z]{1,20}$")]

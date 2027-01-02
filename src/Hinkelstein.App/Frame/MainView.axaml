@@ -44,6 +44,7 @@
         </DockPanel>
 
         <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="4" ItemsAlignment="End" HorizontalAlignment="Right" Margin="12,2,12,6">
+          <Button Classes="chip" Command="{Binding ShowNewsCommand}" Content="{f:Text news.show}" IsVisible="{Binding ShowsNews}" />
           <Button Classes="chip" Command="{Binding Tunnels.InstallCommand}" Content="{Binding Tunnels.Offer}" IsVisible="{Binding Tunnels.HasNews}" />
           <Button Classes="chip" Command="{Binding Updates.InstallCommand}" Content="{Binding Updates.Offer}" IsVisible="{Binding Updates.HasNews}" />
           <TextBlock Classes="soft" FontSize="11" Text="{Binding Version}" VerticalAlignment="Center" />

@@ -68,10 +68,9 @@ internal sealed class ImportDesk(Workspace workspace)
     private async Task ImportExportAsync(PickedFile file)
     {
         IReadOnlyList<Database> imported = [];
-        if (await workspace.Activity.TouchAsync(async cancellation => imported = await Restorer.ImportAsync(
+        if (await workspace.WakeAsync(async cancellation => imported = await Restorer.ImportAsync(
             new MemoryStream(file.Content.ToArray()), workspace.Open, new YubiKeyOpener(workspace.SecurityKey), cancellation)))
         {
-            workspace.Change(vault => vault.Refresh());
             workspace.Activity.Tell(Texts.Format("import.databases", string.Join(", ", imported.Select(database => database.Name))));
         }
     }

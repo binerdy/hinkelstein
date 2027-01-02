@@ -27,7 +27,11 @@ internal sealed class DesktopPlatform : IPlatform
 
     public event EventHandler? Left;
 
-    public bool IsAway { get; private set; }
+    public bool IsAway => false;
+
+    public bool IsScreenLocked { get; private set; }
+
+    public bool NoticesScreenLock => OperatingSystem.IsWindows();
 
     public string DataFolder => DesktopFolders.Data;
 
@@ -79,12 +83,12 @@ internal sealed class DesktopPlatform : IPlatform
     {
         if (change.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
         {
-            this.IsAway = true;
+            this.IsScreenLocked = true;
             Dispatcher.UIThread.Post(() => this.Left?.Invoke(this, EventArgs.Empty));
         }
         else if (change.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
         {
-            this.IsAway = false;
+            this.IsScreenLocked = false;
         }
     };
 }

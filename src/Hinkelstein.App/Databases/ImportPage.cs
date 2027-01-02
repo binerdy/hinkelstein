@@ -62,6 +62,9 @@ public sealed partial class ImportPage : Page
 
     public string ImportText => Texts.Format("import.do", this.options.Count(option => option.IsChosen));
 
+    // The passwords of the file are readable here.
+    public override void Forget() => this.workspace.Navigator.Back();
+
     [RelayCommand]
     private async Task ImportAsync()
     {
@@ -101,7 +104,7 @@ public sealed partial class ImportPage : Page
     {
         if (entries.Count > 0)
         {
-            this.workspace.Change(vault =>
+            var isImported = await this.workspace.ChangeAsync(vault =>
             {
                 var database = (this.Target.Id is { } id ? vault.Databases.Find(id) : null) ?? vault.Databases.Create(this.source.Name);
                 foreach (var entry in entries)
@@ -109,6 +112,11 @@ public sealed partial class ImportPage : Page
                     entry.AddTo(database);
                 }
             });
+            if (!isImported)
+            {
+                return;
+            }
+
             this.workspace.Navigator.Back();
         }
 

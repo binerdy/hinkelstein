@@ -12,6 +12,8 @@ internal sealed class FakeYubiKey : ISecurityKey
 
     public int Touches { get; private set; }
 
+    public bool IsMissing { get; set; }
+
     public Task<ReadOnlyMemory<byte>> CreateCredentialAsync(
         string userName, IReadOnlyList<ReadOnlyMemory<byte>> alreadyEnrolled, CancellationToken cancellation)
     {
@@ -29,6 +31,11 @@ internal sealed class FakeYubiKey : ISecurityKey
     public Task<SecurityKeySecret> DeriveSecretAsync(
         IReadOnlyList<ReadOnlyMemory<byte>> credentials, ReadOnlyMemory<byte> salt, CancellationToken cancellation)
     {
+        if (this.IsMissing)
+        {
+            throw new SecurityKeyException(SecurityKeyProblem.Cancelled);
+        }
+
         this.Touches++;
         foreach (var credential in credentials)
         {

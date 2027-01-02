@@ -67,6 +67,9 @@ public sealed partial class Activity(string touchText) : ObservableObject
         }
     }
 
+    // The touch is done, and the work goes on with something the user has to know about.
+    public void Continue(string busyText) => this.Busy = Texts.Get(busyText);
+
     public void Tell(string text) => _ = this.TellAsync(text, isProblem: false);
 
     public void Warn(string text) => _ = this.TellAsync(text, isProblem: true);

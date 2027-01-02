@@ -12,6 +12,11 @@ public interface IPlatform
     // The user has left and not come back yet.
     bool IsAway { get; }
 
+    bool IsScreenLocked { get; }
+
+    // Without this, the list of names cannot stay open, because nobody would close it behind the user.
+    bool NoticesScreenLock { get; }
+
     string DataFolder { get; }
 
     string DeviceName { get; }

@@ -23,6 +23,9 @@ public sealed partial class RecoveryCodePage(Workspace workspace, string code, A
     // Typing the end of the code proves that it was written down.
     public bool IsWrittenDown => this.LastCharacters.Trim().Equals(this.Code[^CheckedCharacters..], StringComparison.OrdinalIgnoreCase);
 
+    // The code opens everything, so it must not wait here for the next person.
+    public override void Forget() => workspace.Lock();
+
     [RelayCommand]
     private void Finish()
     {

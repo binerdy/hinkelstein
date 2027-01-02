@@ -31,7 +31,7 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public bool CanCopyUserName => this.Entry.UserName.Length > 0;
 
-    public bool CanCopyPassword => this.Entry.Password.Length > 0 && !this.Entry.UseOnly;
+    public bool CanCopyPassword => this.Entry.HasPassword && !this.Entry.UseOnly;
 
     public bool CanCopyPublicKey => this.PublicKey.Length > 0;
 

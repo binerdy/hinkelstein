@@ -42,6 +42,8 @@ public sealed partial class SyncPage : Page, IDisposable
 
     public OpeningEstimate Estimate { get; }
 
+    public bool HasNews => this.workspace.HasNews;
+
     public bool CanScan => this.workspace.Platform.CanScanCodes;
 
     [ObservableProperty]
@@ -84,6 +86,9 @@ public sealed partial class SyncPage : Page, IDisposable
 
     public override void Leave() => this.Dispose();
 
+    // Conflicts show passwords, and a way through the internet must not stay open forever.
+    public override void Forget() => this.workspace.Navigator.Back();
+
     public void Dispose()
     {
         this.hub.Synced -= this.NoteSync;
@@ -96,6 +101,9 @@ public sealed partial class SyncPage : Page, IDisposable
         this.Estimate.Stop();
         this.invitation?.Dispose();
     }
+
+    [RelayCommand]
+    private Task ShowNewsAsync() => this.workspace.WakeAsync(_ => Task.CompletedTask);
 
     [RelayCommand]
     private async Task InviteAsync()
@@ -223,6 +231,7 @@ public sealed partial class SyncPage : Page, IDisposable
             return;
         }
 
+        this.OnPropertyChanged(nameof(this.HasNews));
         var now = this.workspace.Place.Time.GetUtcNow();
         var connected = this.workspace.Door!.Vault.Links
             .Where(link => this.syncedAt.TryGetValue(link.Device, out var at) && (now - at < ConnectedTime || this.hub.IsOnline(link.Device)))
@@ -234,6 +243,11 @@ public sealed partial class SyncPage : Page, IDisposable
 
     private string DescribeProgress(bool isUpToDate)
     {
+        if (this.HasNews)
+        {
+            return Texts.Get("sync.news");
+        }
+
         if (this.Conflicts.IsAny)
         {
             return Texts.Get("sync.decide");

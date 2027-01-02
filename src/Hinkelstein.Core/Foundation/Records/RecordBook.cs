@@ -19,6 +19,15 @@ internal sealed class RecordBook(IRights rights)
         return files;
     }
 
+    // Gets the kind, the field and the value, and says what of it may stay in memory.
+    public void Withhold(Func<string, string, string?, string?> shorten)
+    {
+        foreach (var record in this.records.Values)
+        {
+            record.Withhold(shorten);
+        }
+    }
+
     public void Apply(Change change, string author)
     {
         if (!rights.MayWrite(change, author))
