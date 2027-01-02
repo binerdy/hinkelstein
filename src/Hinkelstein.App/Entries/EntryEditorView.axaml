@@ -17,6 +17,12 @@
       <TextBlock Text="{f:Text field.userName}" IsVisible="{Binding IsLogin}" />
       <TextBox Text="{Binding UserName}" IsVisible="{Binding IsLogin}" />
 
+      <StackPanel Classes="form" Spacing="10" IsVisible="{Binding IsRecoveryKey}">
+        <TextBlock Text="{f:Text field.recoveryKey}" />
+        <TextBox Classes="mono" Text="{Binding RecoveryKey}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="200" />
+        <TextBlock Classes="soft" Text="{f:Text entry.recoveryKeyHelp}" />
+      </StackPanel>
+
       <TextBlock Text="{f:Text field.password}" IsVisible="{Binding HasPassword}" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasPassword}">
         <TextBox Classes="mono" Text="{Binding Password}" />

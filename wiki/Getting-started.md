@@ -37,7 +37,7 @@ macOS and iPhone are planned. See [Limits](Limits).
 ## Databases, groups, entries
 
 - A **database** is a folder with its own keys, for example *Personal*, *Family*, *Team*. You share whole databases, so make one per group of people.
-- An **entry** is a login, a note, a certificate or a key pair. Every entry can hold files, up to 100 MB each.
+- An **entry** is a login, a note, a certificate, a key pair or the recovery key of another app. (The recovery code of Hinkelstein itself belongs on paper.) Every entry can hold files, up to 100 MB each.
 - A **group** is a word you type on an entry. Entries with the same word stand together under that word; those without one come last. Tap a group at the top to see only that one.
 
 The overview shows for every database when it was last opened and changed, which of your devices have it, and with whom it is shared.

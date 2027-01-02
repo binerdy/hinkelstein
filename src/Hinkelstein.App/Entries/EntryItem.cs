@@ -37,6 +37,8 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public bool CanCopyThumbprint => this.Thumbprint.Length > 0;
 
+    public string CopyPasswordText => Texts.Get(this.Entry.Kind == EntryKind.RecoveryKey ? "entry.copyRecoveryKey" : "entry.copyPassword");
+
     public bool HasConflict => this.Entry.Conflicts.Count > 0;
 
     public bool NeedsAttention => this.HasConflict || this.Warning.Length > 0;

@@ -29,6 +29,7 @@ public sealed partial class EntryEditorPage : Page
         this.Group = draft.Group;
         this.UserName = draft.UserName;
         this.Password = draft.Password;
+        this.RecoveryKey = draft.Password;
         this.Website = draft.Website;
         this.Notes = draft.Notes;
         this.Certificate = draft.Certificate;
@@ -52,7 +53,7 @@ public sealed partial class EntryEditorPage : Page
     public PasswordRules Rules { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLogin), nameof(IsCertificate), nameof(IsKeyPair), nameof(HasPassword))]
+    [NotifyPropertyChangedFor(nameof(IsLogin), nameof(IsCertificate), nameof(IsKeyPair), nameof(IsRecoveryKey), nameof(HasPassword))]
     public partial KindOption Kind { get; set; }
 
     [ObservableProperty]
@@ -66,6 +67,9 @@ public sealed partial class EntryEditorPage : Page
 
     [ObservableProperty]
     public partial string Password { get; set; }
+
+    [ObservableProperty]
+    public partial string RecoveryKey { get; set; }
 
     [ObservableProperty]
     public partial bool IsAdvancedOpen { get; set; }
@@ -101,6 +105,8 @@ public sealed partial class EntryEditorPage : Page
     public bool IsCertificate => this.Kind.Kind == EntryKind.Certificate;
 
     public bool IsKeyPair => this.Kind.Kind == EntryKind.KeyPair;
+
+    public bool IsRecoveryKey => this.Kind.Kind == EntryKind.RecoveryKey;
 
     public bool HasPassword => this.IsLogin || this.IsCertificate;
 
@@ -215,7 +221,12 @@ public sealed partial class EntryEditorPage : Page
             Title = this.Name,
             Group = this.Group,
             UserName = this.IsLogin ? this.UserName : string.Empty,
-            Password = this.HasPassword ? this.Password : string.Empty,
+            Password = this.Kind.Kind switch
+            {
+                EntryKind.RecoveryKey => this.RecoveryKey.Trim(),
+                _ when this.HasPassword => this.Password,
+                _ => string.Empty,
+            },
             Website = this.IsLogin ? this.Website : string.Empty,
             Notes = this.Notes,
             Passkey = this.Passkey,

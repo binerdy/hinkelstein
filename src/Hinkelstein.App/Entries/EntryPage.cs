@@ -121,7 +121,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
         ];
         return fields
             .Where(field => field.Value.Length > 0 && !(entry.UseOnly && field.IsSecret))
-            .Select(field => new FieldRow(Texts.Get($"field.{field.Label}"), field.Value, field.IsSecret, this.NoteUse, workspace.Clipboard, workspace.Activity));
+            .Select(field => new FieldRow(FieldName.Of(field.Label, entry.Kind), field.Value, field.IsSecret, this.NoteUse, workspace.Clipboard, workspace.Activity));
     }
 
     private void NoteUse(UseKind kind)
@@ -138,7 +138,7 @@ public sealed partial class EntryPage(Workspace workspace, string databaseId, st
             .GroupBy(edit => (edit.At.UtcTicks / TimeSpan.TicksPerSecond, edit.PersonName))
             .Select(edit => new HistoryLine(
                 edit.First().PersonName,
-                edit.Any(change => change.Field == "kind") ? Texts.Get("history.created") : Texts.Format("history.changed", string.Join(", ", edit.Select(change => Texts.Get($"field.{change.Field}")).Distinct())),
+                edit.Any(change => change.Field == "kind") ? Texts.Get("history.created") : Texts.Format("history.changed", string.Join(", ", edit.Select(change => FieldName.Of(change.Field, this.Entry!.Kind)).Distinct())),
                 Texts.Ago(edit.First().At),
                 edit.First().At));
         this.History = [.. uses.Concat(edits).OrderByDescending(line => line.At).Take(ShownHistory)];
