@@ -14,13 +14,13 @@
       <TextBlock Text="{f:Text field.group}" />
       <AutoCompleteBox Text="{Binding Group}" ItemsSource="{Binding Groups}" MinimumPrefixLength="0" />
 
-      <TextBlock Text="{f:Text field.userName}" IsVisible="{Binding IsLogin}" />
-      <TextBox Text="{Binding UserName}" IsVisible="{Binding IsLogin}" />
+      <TextBlock Text="{Binding UserNameLabel}" IsVisible="{Binding HasAccount}" />
+      <TextBox Text="{Binding UserName}" IsVisible="{Binding HasAccount}" />
 
-      <StackPanel Classes="form" Spacing="10" IsVisible="{Binding IsRecoveryKey}">
-        <TextBlock Text="{f:Text field.recoveryKey}" />
-        <TextBox Classes="mono" Text="{Binding RecoveryKey}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="200" />
-        <TextBlock Classes="soft" Text="{f:Text entry.recoveryKeyHelp}" />
+      <StackPanel Classes="form" Spacing="10" IsVisible="{Binding HasStoredKey}">
+        <TextBlock Text="{Binding StoredKeyLabel}" />
+        <TextBox Classes="mono" Text="{Binding StoredKey}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="200" />
+        <TextBlock Classes="soft" Text="{Binding StoredKeyHelp}" />
       </StackPanel>
 
       <TextBlock Text="{f:Text field.password}" IsVisible="{Binding HasPassword}" />
@@ -43,8 +43,8 @@
         </Border>
       </StackPanel>
 
-      <TextBlock Text="{f:Text field.website}" IsVisible="{Binding IsLogin}" />
-      <TextBox Text="{Binding Website}" IsVisible="{Binding IsLogin}" PlaceholderText="https://" />
+      <TextBlock Text="{Binding WebsiteLabel}" IsVisible="{Binding HasAccount}" />
+      <TextBox Text="{Binding Website}" IsVisible="{Binding HasAccount}" PlaceholderText="https://" />
 
       <TextBlock Text="{f:Text field.passkey}" IsVisible="{Binding HasPasskey}" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasPasskey}">

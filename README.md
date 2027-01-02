@@ -8,7 +8,7 @@ A password manager without a server. Only your YubiKey opens it, and it is ready
 - **Share with friends, family and teams** – a whole database at a time. Take it back, and Hinkelstein lists the passwords to change.
 - **Fills in logins** – in Android apps and browsers, on your computer with a browser extension that checks the address.
 - **For developers** – `hink`, PowerShell SecretManagement, an SSH agent and signing for other programs (PKCS#11), so secrets stay out of scripts and history.
-- **More than logins** – notes, certificates, key pairs and files, with a history of who used what and when.
+- **More than logins** – notes, API keys, certificates, key pairs and files, with a history of who used what and when.
 - **Backs itself up** – encrypted, once a day, into a folder you choose.
 - **Updates you can trust** – signed by hand with a YubiKey and a post-quantum key.
 - **Light and dark, English and German.**

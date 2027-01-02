@@ -40,7 +40,7 @@ public sealed partial class ConflictList(Workspace workspace) : ObservableObject
         return new ConflictCard(title, database.Id, entry.Id, [.. from conflict in entry.Conflicts
                                                                   from version in conflict.Versions
                                                                   let who = mine.GetValueOrDefault(version.Stamp.Device) ?? database.NameOf(version.Author)
-                                                                  select new ConflictRow(conflict.Field, version, who, entry.UseOnly) { Opened = this.opened.GetValueOrDefault((entry.Id, conflict.Field, version.Stamp)) }]);
+                                                                  select new ConflictRow(conflict.Field, entry.Kind, version, who, entry.UseOnly) { Opened = this.opened.GetValueOrDefault((entry.Id, conflict.Field, version.Stamp)) }]);
     }
 
     [RelayCommand]

@@ -1,10 +1,11 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Hinkelstein.App.Foundation;
 using Hinkelstein.Core.Foundation.Records;
+using Hinkelstein.Core.Passwords;
 
 namespace Hinkelstein.App.Entries;
 
-public sealed partial class ConflictRow(string name, FieldVersion version, string who, bool isUseOnly) : ObservableObject
+public sealed partial class ConflictRow(string name, EntryKind kind, FieldVersion version, string who, bool isUseOnly) : ObservableObject
 {
     private const string Hidden = "••••••••••••";
 
@@ -12,7 +13,7 @@ public sealed partial class ConflictRow(string name, FieldVersion version, strin
 
     public Stamp Stamp => version.Stamp;
 
-    public string Description => Texts.Format("conflict.version", Texts.Get($"field.{name}"), who, Texts.Ago(version.Stamp.Time));
+    public string Description => Texts.Format("conflict.version", FieldName.Of(name, kind), who, Texts.Ago(version.Stamp.Time));
 
     public bool CanReveal => name != "passkey" && (this.IsSecret ? !isUseOnly : this.IsWithheld);
 

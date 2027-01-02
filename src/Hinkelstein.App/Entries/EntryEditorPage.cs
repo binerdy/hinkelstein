@@ -30,7 +30,7 @@ public sealed partial class EntryEditorPage : Page
         this.Group = draft.Group;
         this.UserName = draft.UserName;
         this.Password = draft.Password;
-        this.RecoveryKey = draft.Password;
+        this.StoredKey = draft.Password;
         this.Website = draft.Website;
         this.Notes = draft.Notes;
         this.Certificate = draft.Certificate;
@@ -54,7 +54,8 @@ public sealed partial class EntryEditorPage : Page
     public PasswordRules Rules { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLogin), nameof(IsCertificate), nameof(IsKeyPair), nameof(IsRecoveryKey), nameof(HasPassword))]
+    [NotifyPropertyChangedFor(nameof(IsLogin), nameof(IsCertificate), nameof(IsKeyPair), nameof(HasPassword), nameof(HasStoredKey), nameof(HasAccount))]
+    [NotifyPropertyChangedFor(nameof(UserNameLabel), nameof(WebsiteLabel), nameof(StoredKeyLabel), nameof(StoredKeyHelp))]
     public partial KindOption Kind { get; set; }
 
     [ObservableProperty]
@@ -70,7 +71,7 @@ public sealed partial class EntryEditorPage : Page
     public partial string Password { get; set; }
 
     [ObservableProperty]
-    public partial string RecoveryKey { get; set; }
+    public partial string StoredKey { get; set; }
 
     [ObservableProperty]
     public partial bool IsAdvancedOpen { get; set; }
@@ -107,9 +108,20 @@ public sealed partial class EntryEditorPage : Page
 
     public bool IsKeyPair => this.Kind.Kind == EntryKind.KeyPair;
 
-    public bool IsRecoveryKey => this.Kind.Kind == EntryKind.RecoveryKey;
-
     public bool HasPassword => this.IsLogin || this.IsCertificate;
+
+    // A key that another app or website made, so there is nothing to generate.
+    public bool HasStoredKey => this.Kind.Kind is EntryKind.RecoveryKey or EntryKind.ApiKey;
+
+    public bool HasAccount => this.Kind.Kind is EntryKind.Login or EntryKind.ApiKey;
+
+    public string UserNameLabel => FieldName.Of("userName", this.Kind.Kind);
+
+    public string WebsiteLabel => FieldName.Of("website", this.Kind.Kind);
+
+    public string StoredKeyLabel => FieldName.Of("password", this.Kind.Kind);
+
+    public string StoredKeyHelp => this.Kind.Kind == EntryKind.ApiKey ? Texts.Get("entry.apiKeyHelp") : Texts.Get("entry.recoveryKeyHelp");
 
     // A key that is never shown leaves its field empty, and an empty field must not delete it.
     private string? HiddenKey => this.PrivateKey.Length == 0 && this.entry is { UseOnly: true } stored ? stored.PrivateKey : null;
@@ -230,14 +242,14 @@ public sealed partial class EntryEditorPage : Page
             Kind = this.Kind.Kind,
             Title = this.Name,
             Group = this.Group,
-            UserName = this.IsLogin ? this.UserName : string.Empty,
-            Password = this.Kind.Kind switch
+            UserName = this.HasAccount ? this.UserName : string.Empty,
+            Password = (this.HasStoredKey, this.HasPassword) switch
             {
-                EntryKind.RecoveryKey => this.RecoveryKey.Trim(),
-                _ when this.HasPassword => this.Password,
+                (true, _) => this.StoredKey.Trim(),
+                (_, true) => this.Password,
                 _ => string.Empty,
             },
-            Website = this.IsLogin ? this.Website : string.Empty,
+            Website = this.HasAccount ? this.Website : string.Empty,
             Notes = this.Notes,
             Passkey = this.Passkey,
             Certificate = this.IsCertificate || this.IsKeyPair ? this.Certificate : string.Empty,

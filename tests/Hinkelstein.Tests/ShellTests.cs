@@ -28,6 +28,16 @@ public sealed class ShellTests
     }
 
     [Fact]
+    public async Task An_API_key_goes_to_scripts_but_never_into_a_website()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("dev").Add(new EntryDraft { Kind = EntryKind.ApiKey, Title = "menhir", Password = "sk-4711", Website = "https://village.example/v1" });
+
+        Assert.Equal(["sk-4711", "https://village.example/v1"], (await Ask(obelix.Open, new SecretRequest("test", ["dev/menhir", "dev/menhir/website"]))).Values);
+        Assert.Empty(LoginFinder.For("https://village.example/v1", obelix.Open));
+    }
+
+    [Fact]
     public async Task Two_entries_with_the_same_name_are_never_guessed()
     {
         using var obelix = await TestPerson.WithNewVault("Obelix");
