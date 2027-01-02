@@ -4,6 +4,8 @@
 
 A secret is called `database/title` or `database/title/field`.
 
+**API keys** have their own kind of entry, with account and address. `dev/api` gives the key, `dev/api/website` the address and `dev/api/username` the account.
+
 ## Best first
 
 **1. Do not take the secret out at all.** Your API wants a signed token? Let Hinkelstein sign it:

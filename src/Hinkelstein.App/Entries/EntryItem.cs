@@ -37,7 +37,14 @@ public sealed record EntryItem(Database Database, Entry Entry, bool ShowsDatabas
 
     public bool CanCopyThumbprint => this.Thumbprint.Length > 0;
 
-    public string CopyPasswordText => Texts.Get(this.Entry.Kind == EntryKind.RecoveryKey ? "entry.copyRecoveryKey" : "entry.copyPassword");
+    public string CopyUserNameText => this.Entry.Kind == EntryKind.ApiKey ? Texts.Get("entry.copyAccount") : Texts.Get("entry.copyUserName");
+
+    public string CopyPasswordText => this.Entry.Kind switch
+    {
+        EntryKind.RecoveryKey => Texts.Get("entry.copyRecoveryKey"),
+        EntryKind.ApiKey => Texts.Get("entry.copyApiKey"),
+        _ => Texts.Get("entry.copyPassword"),
+    };
 
     public bool HasConflict => this.Entry.Conflicts.Count > 0;
 

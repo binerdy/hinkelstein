@@ -467,8 +467,8 @@ public sealed class AppTests : IDisposable
         workspace.Navigator.Go(page);
         var editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, null) { Name = "Kram", Kind = KindOption.All.First(option => option.Kind == EntryKind.RecoveryKey) };
         workspace.Navigator.Go(editor);
-        Assert.Empty(editor.RecoveryKey);
-        editor.RecoveryKey = " MENHIR-1234\nDOLMEN-5678\n";
+        Assert.Empty(editor.StoredKey);
+        editor.StoredKey = " MENHIR-1234\nDOLMEN-5678\n";
         ShowOnBothScreens(language, "28-recovery-key-editor", workspace, workspace);
         await editor.SaveCommand.ExecuteAsync(null);
 
@@ -482,7 +482,7 @@ public sealed class AppTests : IDisposable
 
         // The history joins everything within one second.
         await Task.Delay(TimeSpan.FromSeconds(1.1), TestContext.Current.CancellationToken);
-        editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, await OpenAsync(workspace)) { RecoveryKey = "MENHIR-9999" };
+        editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, await OpenAsync(workspace)) { StoredKey = "MENHIR-9999" };
         workspace.Navigator.Go(editor);
         await editor.SaveCommand.ExecuteAsync(null);
         var entry = new EntryPage(workspace, workspace.Open.Databases.All[0].Id, item.Entry.Id);
@@ -492,6 +492,37 @@ public sealed class AppTests : IDisposable
         Assert.DoesNotContain("MENHIR", field.Shown, StringComparison.Ordinal);
         Assert.Contains(entry.History, line => line.Text.Contains(Texts.Get("field.recoveryKey"), StringComparison.Ordinal));
         ShowOnBothScreens(language, "29-recovery-key", workspace, workspace);
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task An_API_key_has_an_account_and_an_address_and_stays_hidden(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        string? copied = null;
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
+        var page = new DatabasePage(workspace, workspace.Open.Databases.All[0].Id);
+        workspace.Navigator.Go(page);
+        var editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, null) { Name = "Menhir API", Kind = KindOption.All.First(option => option.Kind == EntryKind.ApiKey) };
+        workspace.Navigator.Go(editor);
+        Assert.Empty(editor.StoredKey);
+        (editor.UserName, editor.StoredKey, editor.Website) = ("obelix@village.example", " sk-menhir-4711\n", "https://village.example/menhir/v1");
+        ShowOnBothScreens(language, "32-api-key-editor", workspace, workspace);
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var item = page.Sections.Single().Entries.Items.Single();
+        Assert.Equal(("obelix@village.example", string.Empty), (item.Detail, item.Entry.Password));
+        await page.Sections.Single().Entries.CopyPasswordCommand.ExecuteAsync(item);
+        Assert.Equal("sk-menhir-4711", copied);
+        Assert.StartsWith(Texts.Get("field.apiKey"), workspace.Activity.Notice, StringComparison.Ordinal);
+
+        var entry = new EntryPage(workspace, workspace.Open.Databases.All[0].Id, item.Entry.Id);
+        workspace.Navigator.Go(entry);
+        Assert.Equal([Texts.Get("field.account"), Texts.Get("field.apiKey"), Texts.Get("field.address")], entry.Fields.Select(field => field.Label));
+        Assert.Equal("https://village.example/menhir/v1", entry.Fields[2].Shown);
+        Assert.DoesNotContain("menhir-4711", entry.Fields[1].Shown, StringComparison.Ordinal);
+        ShowOnBothScreens(language, "33-api-key", workspace, workspace);
     });
 
     [Fact]
