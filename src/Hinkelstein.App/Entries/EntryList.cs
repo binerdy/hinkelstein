@@ -1,6 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Hinkelstein.App.Foundation;
 using Hinkelstein.App.Frame;
 
 namespace Hinkelstein.App.Entries;
@@ -36,7 +35,7 @@ public sealed partial class EntryList(Workspace workspace) : ObservableObject
 
     private Task CopyAsync(EntryItem item, string field, string value, bool isSecret) =>
         new FieldRow(
-            Texts.Get($"field.{field}"),
+            FieldName.Of(field, item.Entry.Kind),
             value,
             isSecret,
             use => workspace.Change(_ => item.Database.NoteUse(item.Entry.Id, use)),

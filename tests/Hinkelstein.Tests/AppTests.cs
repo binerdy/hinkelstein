@@ -444,6 +444,46 @@ public sealed class AppTests : IDisposable
         Assert.Equal(3, page.Sections.Count);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task A_recovery_key_is_kept_hidden_and_under_its_own_name(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        string? copied = null;
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
+        var personal = workspace.Open.Databases.All[0];
+        var page = new DatabasePage(workspace, personal.Id);
+        workspace.Navigator.Go(page);
+        var editor = new EntryEditorPage(workspace, personal.Id, null, string.Empty) { Name = "Kram", Kind = KindOption.All.First(option => option.Kind == EntryKind.RecoveryKey) };
+        workspace.Navigator.Go(editor);
+        Assert.Empty(editor.RecoveryKey);
+        editor.RecoveryKey = " MENHIR-1234\nDOLMEN-5678\n";
+        ShowOnBothScreens(language, "28-recovery-key-editor", workspace, workspace);
+        editor.SaveCommand.Execute(null);
+
+        var item = page.Sections.Single().Entries.Items.Single();
+        Assert.Equal("MENHIR-1234\nDOLMEN-5678", item.Entry.Password);
+        Assert.Equal(Texts.Get("kind.RecoveryKey"), item.Detail);
+        await page.Sections.Single().Entries.CopyPasswordCommand.ExecuteAsync(item);
+        Assert.Equal(item.Entry.Password, copied);
+        Assert.Equal(UseKind.Copied, Assert.Single(personal.UsesOf(item.Entry.Id)).Kind);
+        Assert.StartsWith(Texts.Get("field.recoveryKey"), workspace.Activity.Notice, StringComparison.Ordinal);
+
+        // The history joins everything within one second.
+        await Task.Delay(TimeSpan.FromSeconds(1.1), TestContext.Current.CancellationToken);
+        editor = new EntryEditorPage(workspace, personal.Id, item.Entry.Id, string.Empty) { RecoveryKey = "MENHIR-9999" };
+        workspace.Navigator.Go(editor);
+        editor.SaveCommand.Execute(null);
+        var entry = new EntryPage(workspace, personal.Id, item.Entry.Id);
+        workspace.Navigator.Go(entry);
+        var field = entry.Fields.Single(row => row.IsSecret);
+        Assert.Equal(Texts.Get("field.recoveryKey"), field.Label);
+        Assert.DoesNotContain("MENHIR", field.Shown, StringComparison.Ordinal);
+        Assert.Contains(entry.History, line => line.Text.Contains(Texts.Get("field.recoveryKey"), StringComparison.Ordinal));
+        ShowOnBothScreens(language, "29-recovery-key", workspace, workspace);
+    });
+
     [Fact]
     public Task A_program_signs_only_after_two_questions_and_a_touch() => Run(async () =>
     {
