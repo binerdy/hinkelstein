@@ -31,7 +31,7 @@ internal sealed class DesktopApp : App.App
             if (closing.CloseReason == WindowCloseReason.WindowClosing)
             {
                 closing.Cancel = true;
-                workspace.Lock();
+                workspace.PutAway();
                 window.Hide();
             }
         };

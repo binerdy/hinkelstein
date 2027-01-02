@@ -23,11 +23,23 @@ internal sealed class LinkConversation(HandshakeResult connection, ILinkDialog d
 
     public async Task<LinkWelcome> AgreeAsync(LinkIntroduction other, bool isMine, Func<LinkWelcome> welcome)
     {
-        var isAgreed = await dialog.ConfirmAsync(
-            this.Channel.ComparisonCode, other.DeviceName, other.PersonName, isMine, cancellation).ConfigureAwait(false);
-        await this.SendAsync(isAgreed ? welcome() : new LinkWelcome(IsAgreed: false), DevicesJson.Default.LinkWelcome).ConfigureAwait(false);
+        await this.AskAsync(other, isMine).ConfigureAwait(false);
+        return await this.WelcomeAsync(welcome()).ConfigureAwait(false);
+    }
+
+    public async Task AskAsync(LinkIntroduction other, bool isMine)
+    {
+        if (!await dialog.ConfirmAsync(this.Channel.ComparisonCode, other.DeviceName, other.PersonName, isMine, cancellation).ConfigureAwait(false))
+        {
+            await this.WelcomeAsync(new LinkWelcome(IsAgreed: false)).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<LinkWelcome> WelcomeAsync(LinkWelcome mine)
+    {
+        await this.SendAsync(mine, DevicesJson.Default.LinkWelcome).ConfigureAwait(false);
         var answer = await this.ReceiveAsync(DevicesJson.Default.LinkWelcome).ConfigureAwait(false);
-        return isAgreed && answer.IsAgreed ? answer : throw new LinkRefusedException("One of you did not agree.");
+        return mine.IsAgreed && answer.IsAgreed ? answer : throw new LinkRefusedException("One of you did not agree.");
     }
 
     public bool IsGenuine(Certificate certificate) => certificate.IsValid && certificate.DeviceKey.Span.SequenceEqual(this.PeerKey.Span);

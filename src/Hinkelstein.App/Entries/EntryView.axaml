@@ -23,7 +23,7 @@
                     <TextBlock Classes="soft" Text="{Binding Label}" />
                     <SelectableTextBlock Classes.mono="{Binding IsSecret}" Text="{Binding Shown}" MaxLines="12" FontSize="16" />
                   </StackPanel>
-                  <Button Classes="round" Command="{Binding RevealCommand}" Grid.Column="1" IsVisible="{Binding IsSecret}" ToolTip.Tip="{f:Text entry.reveal}" AutomationProperties.Name="{f:Text entry.reveal}"><Path Classes="icon soft" Data="{StaticResource IconEye}" /></Button>
+                  <Button Classes="round" Command="{Binding RevealCommand}" Grid.Column="1" IsVisible="{Binding CanReveal}" ToolTip.Tip="{f:Text entry.reveal}" AutomationProperties.Name="{f:Text entry.reveal}"><Path Classes="icon soft" Data="{StaticResource IconEye}" /></Button>
                   <Button Classes="round" Command="{Binding CopyCommand}" Grid.Column="2" ToolTip.Tip="{f:Text entry.copy}" AutomationProperties.Name="{f:Text entry.copy}"><Path Classes="icon soft" Data="{StaticResource IconCopy}" /></Button>
                 </Grid>
               </DataTemplate>

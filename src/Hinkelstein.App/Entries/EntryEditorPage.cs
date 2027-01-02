@@ -11,19 +11,20 @@ public sealed partial class EntryEditorPage : Page
 {
     private readonly Workspace workspace;
     private readonly string database;
-    private readonly string? id;
+    private readonly Entry? entry;
     private string? generated;
 
-    public EntryEditorPage(Workspace workspace, string database, string? id, string group)
+    // Without an entry it writes a new one. An entry has to come with its secrets, because saving replaces them.
+    public EntryEditorPage(Workspace workspace, string database, Entry? entry, string group = "")
     {
         this.workspace = workspace;
         this.database = database;
-        this.id = id;
+        this.entry = entry;
         var source = workspace.Open.Databases.Find(database)!;
         this.Groups = source.Groups;
         this.Rules = new PasswordRules(source.Recipe);
         this.Rules.PropertyChanged += (_, _) => this.RenewGenerated();
-        var draft = id is null ? new EntryDraft { Group = group } : source.Find(id)!;
+        var draft = entry ?? new EntryDraft { Group = group };
         this.Kind = KindOption.All.First(option => option.Kind == draft.Kind);
         this.Name = draft.Title;
         this.Group = draft.Group;
@@ -37,13 +38,13 @@ public sealed partial class EntryEditorPage : Page
         this.PrivateKey = draft.UseOnly ? string.Empty : draft.PrivateKey;
         this.IsUseOnly = draft.UseOnly;
         this.Passkey = draft.Passkey;
-        if (id is null)
+        if (entry is null)
         {
             this.Generate();
         }
     }
 
-    public override string Title => Texts.Get(this.id is null ? "entry.new" : "entry.edit");
+    public override string Title => Texts.Get(this.entry is null ? "entry.new" : "entry.edit");
 
     public IReadOnlyList<KindOption> Kinds => KindOption.All;
 
@@ -111,9 +112,14 @@ public sealed partial class EntryEditorPage : Page
     public bool HasPassword => this.IsLogin || this.IsCertificate;
 
     // A key that is never shown leaves its field empty, and an empty field must not delete it.
-    private string? HiddenKey => this.id is not null && this.PrivateKey.Length == 0 && this.StoredEntry is { UseOnly: true } stored ? stored.PrivateKey : null;
+    private string? HiddenKey => this.PrivateKey.Length == 0 && this.entry is { UseOnly: true } stored ? stored.PrivateKey : null;
 
-    private Entry? StoredEntry => this.workspace.Open.Databases.Find(this.database)?.Find(this.id!);
+    // Nobody may find an open password here later.
+    public override void Forget()
+    {
+        this.workspace.Navigator.Back();
+        this.workspace.Activity.Warn(Texts.Get("entry.editClosed"));
+    }
 
     private static bool IsText(ReadOnlySpan<byte> content) => content.StartsWith("-----"u8);
 
@@ -176,7 +182,7 @@ public sealed partial class EntryEditorPage : Page
     private void RemovePasskey() => this.Passkey = null;
 
     [RelayCommand]
-    private void Save()
+    private async Task SaveAsync()
     {
         if (this.Name.Trim().Length == 0)
         {
@@ -184,19 +190,23 @@ public sealed partial class EntryEditorPage : Page
             return;
         }
 
-        this.workspace.Navigator.Back();
-        this.workspace.Change(vault =>
+        var draft = this.CreateDraft();
+        var isSaved = await this.workspace.ChangeAsync(vault =>
         {
             var target = vault.Databases.Find(this.database)!;
-            if (this.id is null)
+            if (this.entry is null)
             {
-                target.Add(this.CreateDraft());
+                target.Add(draft);
             }
             else
             {
-                target.Edit(this.id, this.CreateDraft());
+                target.Edit(this.entry.Id, draft);
             }
         });
+        if (isSaved && this.workspace.Navigator.Current == this)
+        {
+            this.workspace.Navigator.Back();
+        }
     }
 
     // A password the user typed or saved earlier must not vanish because of a changed rule.

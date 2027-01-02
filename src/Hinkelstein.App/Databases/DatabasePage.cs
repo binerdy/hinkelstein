@@ -54,7 +54,7 @@ public sealed partial class DatabasePage(Workspace workspace, string id) : Page
     private void OpenSettings() => workspace.Navigator.Go(new DatabaseSettingsPage(workspace, id));
 
     [RelayCommand]
-    private void Add() => workspace.Navigator.Go(new EntryEditorPage(workspace, id, null, this.Group ?? string.Empty));
+    private void Add() => workspace.Navigator.Go(new EntryEditorPage(workspace, id, entry: null, this.Group ?? string.Empty));
 
     [RelayCommand]
     private void ChooseGroup(GroupChip chip) => this.Group = chip.IsChosen ? null : chip.Name;

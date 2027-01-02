@@ -54,7 +54,7 @@ public sealed class DeviceList
     public void Remove(string device, Confirmation confirmation)
     {
         confirmation.Use();
-        var isMine = this.Known.First(known => known.Certificate.Device == device).Certificate.Person == this.session.Person.Id;
+        var isMine = this.Known.First(known => known.Certificate.Device == device).Certificate.Person == this.session.PersonId;
         if (isMine)
         {
             this.session.ReplaceLock(this.session.Vault.Lock.Slots, withNewKey: true);
@@ -96,7 +96,7 @@ public sealed class DeviceList
     }
 
     internal LinkWelcome Welcome(Certificate other) =>
-        new(IsAgreed: true, VaultLock: other.Person == this.session.Person.Id ? this.session.Vault.Lock : null);
+        new(IsAgreed: true, VaultLock: other.Person == this.session.PersonId ? this.session.Vault.Lock : null);
 
     // At once and not with the first sync: with these keys, a removed device that is linked again no longer obeys an old farewell.
     internal void TakeOver(VaultLock? vaultLock)
@@ -112,7 +112,7 @@ public sealed class DeviceList
         foreach (var device in this.session.Keyring.Devices.Where(device => device.Certificate.Device != this.Me).ToList())
         {
             var id = device.Certificate.Device;
-            var isMine = device.Certificate.Person == this.session.Person.Id;
+            var isMine = device.Certificate.Person == this.session.PersonId;
             var link = this.session.Device.FindLink(id) ?? (isMine ? this.LinkToOwnDevice(device) : null);
             if (device.IsRemoved)
             {
@@ -188,7 +188,7 @@ public sealed class DeviceList
             device.Certificate.Device,
             Fingerprint.Shorten(device.Certificate.Device),
             device.Name,
-            device.Certificate.Person == this.session.Person.Id,
+            device.Certificate.Person == this.session.PersonId,
             device.Certificate.Person,
             string.IsNullOrEmpty(device.PersonName) ? Fingerprint.Shorten(device.Certificate.Person) : device.PersonName,
             device.Databases,

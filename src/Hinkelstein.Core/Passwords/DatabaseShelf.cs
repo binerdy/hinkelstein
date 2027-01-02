@@ -21,10 +21,10 @@ public sealed class DatabaseShelf
         var id = Database.NewId();
         using (var keys = KeyChain.Create(this.session.Place.Time))
         {
-            this.session.Keyring.StoreDatabase(id, this.session.Person.Id, keys);
+            this.session.Keyring.StoreDatabase(id, this.session.PersonId, keys);
         }
 
-        var database = this.session.Open(id, this.session.Person.Id);
+        var database = this.session.Open(id, this.session.PersonId);
         database.Rename(name);
         database.IntroduceMe(this.session.Keyring.UserName);
         return database;

@@ -6,7 +6,7 @@ public abstract class Page : ObservableObject
 {
     public abstract string Title { get; }
 
-    // How long the vault stays open here without use; null means as long as the user has set.
+    // How long secrets stay here without use; null means as long as the user has set.
     public virtual TimeSpan? Patience => null;
 
     // The user may leave the app for a moment, for example to send a code.
@@ -23,6 +23,11 @@ public abstract class Page : ObservableObject
     }
 
     public virtual void Leave()
+    {
+    }
+
+    // Called when nobody has used the app for a while: whoever comes by must not find a secret here.
+    public virtual void Forget()
     {
     }
 }

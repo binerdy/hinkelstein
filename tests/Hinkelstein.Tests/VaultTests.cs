@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using Hinkelstein.Core.Foundation.Records;
 using Hinkelstein.Core.Foundation.SecurityKeys;
 using Hinkelstein.Core.Passwords;
 using Hinkelstein.Core.Vaults;
@@ -40,6 +41,100 @@ public sealed class VaultTests
         var files = obelix.AllFilesAsText();
 
         Assert.All(["Secret plans", "obelix", "Obelix", "wild-boar", "mail.example", "menhir", "granite"], secret => Assert.DoesNotContain(secret, files, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_resting_vault_keeps_the_names_but_no_secret_and_no_key()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var pair = KeyPair.Create(KeyPairKind.P256);
+        var id = database.Add(Mail with { Notes = "under the menhir" });
+        database.Edit(id, Mail with { Password = "roast-boar-0815", Notes = "under the menhir" });
+        database.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "Server", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey, Certificate = pair.PrivateKey });
+        database.Add(new EntryDraft { Title = "Shop", Passkey = new Passkey("id", "shop.example", "user", "obelix", "passkey-private") { Secret = "passkey-secret" } });
+        database.Attach(id, "map.txt", "granite"u8);
+        await obelix.Reopen();
+        database = obelix.Open.Databases.All[0];
+        var session = obelix.Open.Session;
+        string[] secrets =
+        [
+            "wild-boar-4711", "roast-boar-0815", "under the menhir", "passkey-private", "passkey-secret", "PRIVATE KEY", Convert.ToBase64String(session.Person.Seed),
+            .. database.Records.Keys.Export().Values.Select(Convert.ToBase64String), .. session.OpenedBy.Keys.Export().Values.Select(Convert.ToBase64String),
+            .. database.Records.Book.OfKind("attachment").Select(attachment => attachment["key"]!),
+        ];
+        Assert.All(secrets, secret => Assert.Contains(MemoryOf.TextsIn(obelix.Open), text => text.Contains(secret, StringComparison.Ordinal)));
+
+        obelix.Open.Rest();
+
+        var texts = MemoryOf.TextsIn(obelix.Open).ToList();
+        Assert.All(secrets, secret => Assert.DoesNotContain(texts, text => text.Contains(secret, StringComparison.Ordinal)));
+        var mail = database.Find(id)!;
+        Assert.Equal(("Private", "Mail", "obelix", "https://mail.example", true), (database.Name, mail.Title, mail.UserName, mail.Website, mail.HasPassword));
+        Assert.Equal("shop.example", database.Entries.Single(entry => entry.Title == "Shop").Passkey!.Site);
+        Assert.Equal(pair.PublicKey, database.Entries.Single(entry => entry.Title == "Server").PublicKey);
+        Assert.Equal(2, database.HistoryOf(id).Count(edit => edit.Field == "password"));
+        Assert.Equal("map.txt", Assert.Single(database.AttachmentsOf(id)).Name);
+    }
+
+    [Fact]
+    public async Task A_resting_vault_writes_nothing()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var id = database.Add(Mail);
+        obelix.Open.Rest();
+        var before = obelix.AllFilesAsText();
+
+        Assert.Throws<InvalidOperationException>(() => database.Add(Mail));
+        Assert.Throws<InvalidOperationException>(() => database.Edit(id, database.Find(id)! with { Title = "Post" }));
+        Assert.Throws<InvalidOperationException>(() => database.NoteUse(id, UseKind.Copied));
+        Assert.Throws<InvalidOperationException>(() => obelix.Open.Databases.Create("Work"));
+        Assert.Throws<InvalidOperationException>(() => obelix.Open.Profile.Rename("Asterix"));
+        Assert.Throws<InvalidOperationException>(() => obelix.Open.Keys.Rename(obelix.Open.Keys.YubiKeys[0].Id, "Red key"));
+        Assert.Throws<InvalidOperationException>(obelix.Open.Refresh);
+        Assert.Equal(before, obelix.AllFilesAsText());
+
+        await obelix.Reopen();
+        Assert.Equal("wild-boar-4711", Assert.Single(obelix.Open.Databases.All[0].Entries).Password);
+    }
+
+    [Fact]
+    public async Task A_conflict_between_secrets_is_still_known_while_resting()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        var database = obelix.Open.Databases.Create("Private");
+        var id = database.Add(Mail);
+        var book = database.Records.Book;
+        var stamp = book.Find("entry", id)!.ChangedAt;
+        book.Apply(new Change(stamp with { Ticks = stamp.Ticks + 1 }, id, "entry", new Dictionary<string, FieldWrite> { ["password"] = new("menhir", []) }), obelix.Open.Session.PersonId);
+
+        obelix.Open.Rest();
+
+        var conflict = Assert.Single(database.Find(id)!.Conflicts);
+        Assert.Equal("password", conflict.Field);
+        Assert.All(conflict.Versions, version => Assert.Equal((null, true), (version.Value, version.IsWithheld)));
+    }
+
+    [Fact]
+    public async Task What_arrives_while_the_vault_wakes_is_not_missed()
+    {
+        using var obelix = await TestPerson.WithNewVault("Obelix");
+        obelix.Open.Databases.Create("Private");
+        using var door = new VaultDoor(obelix.Vault, obelix.YubiKey);
+        door.Enter(await obelix.UnlockWith(obelix.YubiKey));
+        door.Rest();
+        using var screen = new HeldContext();
+
+        var waking = screen.Start(() => door.WakeAsync(new SlowOpener(obelix.YubiKey), default));
+        var finish = screen.Next();
+        obelix.Open.Databases.All[0].Add(Mail);
+        door.NoteNews();
+        finish();
+        await waking;
+
+        Assert.False(door.HasNews);
+        Assert.Equal("Mail", Assert.Single(door.Open!.Databases.All[0].Entries).Title);
     }
 
     [Fact]

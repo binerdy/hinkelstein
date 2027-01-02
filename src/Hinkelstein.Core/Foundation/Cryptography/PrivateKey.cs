@@ -71,6 +71,25 @@ internal sealed class PrivateKey
         }
     }
 
+    public static AsymmetricKeyParameter ReadPublic(string pem)
+    {
+        if (!pem.Contains("BEGIN PUBLIC KEY", StringComparison.Ordinal))
+        {
+            return Read(pem).PublicKey;
+        }
+
+        try
+        {
+            using var source = new StringReader(pem.Trim());
+            using var reader = new PemReader(source);
+            return PublicKeyFactory.CreateKey(reader.ReadPemObject().Content);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException or InvalidCastException)
+        {
+            throw new CryptographicException("The public key cannot be read.", exception);
+        }
+    }
+
     public static PrivateKey CreateEd25519() => new(new Ed25519PrivateKeyParameters(new SecureRandom()));
 
     public static PrivateKey CreateRsa()

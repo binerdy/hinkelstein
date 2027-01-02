@@ -10,6 +10,10 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
 
     public bool IsAway { get; set; }
 
+    public bool IsScreenLocked { get; set; }
+
+    public bool NoticesScreenLock { get; init; } = true;
+
     public bool CanFill => true;
 
     public string TouchText => "busy.touch";
@@ -80,4 +84,11 @@ internal sealed class TestPlatform(string folder, FakeYubiKey yubiKey) : IPlatfo
     public void InstallAndRestart() => this.IsUpdated = true;
 
     public void LeaveApp() => this.Left?.Invoke(this, EventArgs.Empty);
+
+    public void LockScreen()
+    {
+        this.IsScreenLocked = true;
+        this.LeaveApp();
+        this.IsScreenLocked = false;
+    }
 }

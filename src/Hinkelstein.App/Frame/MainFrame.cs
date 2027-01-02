@@ -11,12 +11,11 @@ namespace Hinkelstein.App.Frame;
 
 public sealed partial class MainFrame : ObservableObject
 {
-    private readonly Workspace workspace;
     private bool isFollowing;
 
     public MainFrame(Workspace workspace)
     {
-        this.workspace = workspace;
+        this.Workspace = workspace;
         this.Sections =
         [
             new Section(Texts.Get("overview.title"), "IconVault", typeof(OverviewPage), () => new OverviewPage(workspace)),
@@ -25,18 +24,21 @@ public sealed partial class MainFrame : ObservableObject
             new Section(Texts.Get("settings.title"), "IconSettings", typeof(SettingsPage), () => new SettingsPage(workspace)),
         ];
         this.Navigator.PropertyChanged += (_, _) => this.Follow();
+        this.Workspace.PropertyChanged += (_, _) => this.OnPropertyChanged(nameof(this.ShowsNews));
         this.Follow();
     }
 
-    public Navigator Navigator => this.workspace.Navigator;
+    public Workspace Workspace { get; }
 
-    public Dialogs Dialogs => this.workspace.Dialogs;
+    public Navigator Navigator => this.Workspace.Navigator;
 
-    public Activity Activity => this.workspace.Activity;
+    public Dialogs Dialogs => this.Workspace.Dialogs;
 
-    public UpdateDesk Updates => this.workspace.Updates;
+    public Activity Activity => this.Workspace.Activity;
 
-    public TunnelDesk Tunnels => this.workspace.Tunnels;
+    public UpdateDesk Updates => this.Workspace.Updates;
+
+    public TunnelDesk Tunnels => this.Workspace.Tunnels;
 
     public IReadOnlyList<Section> Sections { get; }
 
@@ -55,12 +57,17 @@ public sealed partial class MainFrame : ObservableObject
 
     public bool ShowsBottomBar => this.ShowsSections && !this.IsWide;
 
+    public bool ShowsNews => this.Workspace.HasNews && this.Navigator.Current is not SyncPage;
+
     public string Version => AppVersion.Installed;
 
-    public void NoteActivity() => this.workspace.NoteActivity();
+    public void NoteActivity() => this.Workspace.NoteActivity();
 
     [RelayCommand]
-    private void Lock() => this.workspace.Lock();
+    private Task ShowNewsAsync() => this.Workspace.WakeAsync(_ => Task.CompletedTask);
+
+    [RelayCommand]
+    private void Lock() => this.Workspace.Lock();
 
     partial void OnSectionChanged(Section? value)
     {
@@ -73,8 +80,9 @@ public sealed partial class MainFrame : ObservableObject
     private void Follow()
     {
         this.isFollowing = true;
-        this.ShowsSections = this.workspace.IsOpen && this.Navigator.Current is not Welcome.RecoveryCodePage;
+        this.ShowsSections = this.Workspace.IsOpen && this.Navigator.Current is not Welcome.RecoveryCodePage;
         this.Section = this.Sections.FirstOrDefault(section => section.RootPage == this.Navigator.Root?.GetType());
         this.isFollowing = false;
+        this.OnPropertyChanged(nameof(this.ShowsNews));
     }
 }

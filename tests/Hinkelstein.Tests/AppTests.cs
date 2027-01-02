@@ -61,13 +61,14 @@ public sealed class AppTests : IDisposable
         recovery.LastCharacters = recovery.Code[^4..];
         recovery.FinishCommand.Execute(null);
 
-        var personal = workspace.Open.Databases.All[0];
-        workspace.Change(vault =>
+        await workspace.ChangeAsync(vault =>
         {
-            personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix@gaul.example", Password = "granite", Website = "mail.example", Group = "Village" });
-            personal.Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Group = "Shops" });
+            var database = vault.Databases.All[0];
+            database.Add(new EntryDraft { Title = "Mail", UserName = "obelix@gaul.example", Password = "granite", Website = "mail.example", Group = "Village" });
+            database.Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Group = "Shops" });
             vault.Databases.Create("Family");
         });
+        var personal = workspace.Open.Databases.All.Single(database => database.Entries.Count > 0);
         var overview = Assert.IsType<OverviewPage>(workspace.Navigator.Current);
         Picture("3-overview");
         overview.Search = "obelix";
@@ -77,8 +78,9 @@ public sealed class AppTests : IDisposable
         Picture("4-database");
         AssertFits(window);
         workspace.Navigator.Go(new EntryPage(workspace, personal.Id, personal.Entries.First(entry => entry.Title == "Mail").Id));
-        ((EntryPage)workspace.Navigator.Current).Fields[1].RevealCommand.Execute(null);
         Picture("5-entry");
+        await ((EntryPage)workspace.Navigator.Current).Fields[1].RevealCommand.ExecuteAsync(null);
+        Picture("5-entry-opened");
         workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { IsAdvancedOpen = true });
         Picture("6-editor");
         workspace.Navigator.Go(new EntryEditorPage(workspace, personal.Id, null, "Village") { Kind = KindOption.All.First(option => option.Kind == EntryKind.KeyPair) });
@@ -104,7 +106,7 @@ public sealed class AppTests : IDisposable
     });
 
     [Fact]
-    public Task Leaving_the_app_locks_the_vault_and_deleting_needs_the_YubiKey() => Run(async () =>
+    public Task Locking_the_screen_locks_the_vault_and_deleting_needs_the_YubiKey() => Run(async () =>
     {
         var yubiKey = new FakeYubiKey();
         var platform = new TestPlatform(this.folder, yubiKey);
@@ -125,6 +127,8 @@ public sealed class AppTests : IDisposable
         Assert.Equal(1, yubiKey.Touches - touches);
 
         platform.LeaveApp();
+        Assert.True(workspace.IsOpen);
+        platform.LockScreen();
         Assert.False(workspace.IsOpen);
         await Assert.IsType<LockedPage>(workspace.Navigator.Current).UnlockCommand.ExecuteAsync(null);
         Assert.True(workspace.IsOpen);
@@ -138,10 +142,10 @@ public sealed class AppTests : IDisposable
         Texts.Use(language);
         var yubiKey = new FakeYubiKey();
         await using var laptop = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "laptop"), yubiKey));
-        laptop.Change(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", Password = "granite" }));
+        await laptop.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", Password = "granite" }));
         var phonePlatform = new TestPlatform(Path.Combine(this.folder, "phone"), yubiKey);
         await AddPhoneAsync(laptop, phonePlatform, yubiKey, database => database.Edit(database.Entries[0].Id, database.Entries[0] with { Password = "basalt" }));
-        laptop.Change(vault => vault.Databases.All[0].Edit(vault.Databases.All[0].Entries[0].Id, vault.Databases.All[0].Entries[0] with { Password = "marble" }));
+        await laptop.ChangeAsync(vault => vault.Databases.All[0].Edit(vault.Databases.All[0].Entries[0].Id, vault.Databases.All[0].Entries[0] with { Password = "marble" }));
         await using var phone = new Workspace(phonePlatform, new Files(() => null), new SecretClipboard(() => null, (_, _) => false));
         phone.Start();
         await Assert.IsType<LockedPage>(phone.Navigator.Current).UnlockCommand.ExecuteAsync(null);
@@ -164,19 +168,27 @@ public sealed class AppTests : IDisposable
         phone.Navigator.Start(phoneDevices);
         await phoneDevices.SyncNowCommand.ExecuteAsync(null);
         var scanning = Assert.IsType<SyncPage>(phone.Navigator.Current);
-        await UntilAsync(() => shown.Conflicts.IsAny && scanning.Conflicts.IsAny && shown.IsConnected && scanning.IsConnected);
-        Assert.Equal(Texts.Get("sync.decide"), shown.Detail);
+        await UntilAsync(() => shown.HasNews && scanning.HasNews && shown.IsConnected && scanning.IsConnected);
+        Assert.Equal(Texts.Get("sync.news"), shown.Detail);
+        Assert.False(shown.Conflicts.IsAny);
+        ShowOnBothScreens(language, "13-sync-news", laptop, phone);
+        await ShowNewsUntilAsync(Texts.Get("sync.decide"), shown, scanning);
+        Assert.True(shown.Conflicts.IsAny && scanning.Conflicts.IsAny);
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Phone", StringComparison.Ordinal));
         Assert.Contains(shown.Conflicts.Cards.Single().Rows, row => row.Description.Contains("Laptop", StringComparison.Ordinal));
         ShowOnBothScreens(language, "13-sync", laptop, phone);
 
-        var kept = scanning.Conflicts.Cards.Single().Rows.Single(row => row.Version.Value == "basalt");
-        scanning.Conflicts.KeepCommand.Execute(kept);
-        await UntilAsync(() => shown.Detail == Texts.Get("sync.same") && scanning.Detail == Texts.Get("sync.same"));
+        Assert.All(scanning.Conflicts.Cards.Single().Rows, row => Assert.True(row.IsWithheld));
+        await scanning.Conflicts.RevealCommand.ExecuteAsync(scanning.Conflicts.Cards.Single().Rows[0]);
+        Assert.Single(scanning.Conflicts.Cards.Single().Rows, row => row.Value is "basalt" or "marble");
+        var kept = scanning.Conflicts.Cards.Single().Rows.Single(row => row.Opened == "basalt");
+        await scanning.Conflicts.KeepCommand.ExecuteAsync(kept);
+        await UntilAsync(() => shown.HasNews);
+        await ShowNewsUntilAsync(Texts.Get("sync.same"), shown, scanning);
 
         Assert.False(shown.Conflicts.IsAny);
-        Assert.Equal("basalt", laptop.Open.Databases.All[0].Entries.Single().Password);
-        Assert.Equal("basalt", phone.Open.Databases.All[0].Entries.Single().Password);
+        Assert.Equal("basalt", (await OpenAsync(laptop)).Password);
+        Assert.Equal("basalt", (await OpenAsync(phone)).Password);
     });
 
     [Theory]
@@ -224,7 +236,7 @@ public sealed class AppTests : IDisposable
         Assert.False(page.HasCode);
         Assert.Single(laptop.Open.Devices.Mine);
         ShowOnBothScreens(language, "20-linked", laptop, laptop);
-        laptopPlatform.LeaveApp();
+        laptopPlatform.LockScreen();
         Assert.False(laptop.IsOpen);
     });
 
@@ -342,22 +354,21 @@ public sealed class AppTests : IDisposable
     {
         string? copied = null;
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
-        var personal = workspace.Open.Databases.All[0];
-        workspace.Change(_ =>
+        await workspace.ChangeAsync(vault =>
         {
-            personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
-            personal.Add(new EntryDraft { Title = "Server", Password = "basalt", UseOnly = true });
+            vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
+            vault.Databases.All[0].Add(new EntryDraft { Title = "Server", Password = "basalt", UseOnly = true });
         });
-        var page = new DatabasePage(workspace, personal.Id);
+        var page = new DatabasePage(workspace, workspace.Open.Databases.All[0].Id);
         workspace.Navigator.Go(page);
         EntryItem Item(string title) => page.Sections.Single().Entries.Items.Single(item => item.Title == title);
 
         await page.Sections.Single().Entries.CopyUserNameCommand.ExecuteAsync(Item("Mail"));
         Assert.Equal("obelix", copied);
-        Assert.Empty(personal.UsesOf(Item("Mail").Entry.Id));
+        Assert.Empty(workspace.Open.Databases.All[0].UsesOf(Item("Mail").Entry.Id));
         await page.Sections.Single().Entries.CopyPasswordCommand.ExecuteAsync(Item("Mail"));
         Assert.Equal("granite", copied);
-        Assert.Equal(UseKind.Copied, Assert.Single(personal.UsesOf(Item("Mail").Entry.Id)).Kind);
+        Assert.Equal(UseKind.Copied, Assert.Single(workspace.Open.Databases.All[0].UsesOf(Item("Mail").Entry.Id)).Kind);
         Assert.False(Item("Server").CanCopyPassword);
         Assert.False(Item("Server").CanCopyUserName);
     });
@@ -370,18 +381,18 @@ public sealed class AppTests : IDisposable
         Texts.Use(language);
         string? copied = null;
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
-        var personal = workspace.Open.Databases.All[0];
         var pair = KeyPair.Create(KeyPairKind.P256);
         var certificate = KeyPair.CreateCertificate(pair.PrivateKey, "release", TimeProvider.System.GetUtcNow());
         using var expected = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(certificate);
-        workspace.Change(_ =>
+        await workspace.ChangeAsync(vault =>
         {
+            var personal = vault.Databases.All[0];
             personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "Release key", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey, Certificate = certificate, UseOnly = true });
             personal.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Server", Certificate = certificate });
             personal.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "SSH", PrivateKey = pair.PrivateKey, PublicKey = pair.PublicKey });
             personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" });
         });
-        var page = new DatabasePage(workspace, personal.Id);
+        var page = new DatabasePage(workspace, workspace.Open.Databases.All[0].Id);
         workspace.Navigator.Go(page);
         EntryItem Item(string title) => page.Sections.Single().Entries.Items.Single(item => item.Title == title);
 
@@ -393,7 +404,7 @@ public sealed class AppTests : IDisposable
             Assert.Equal(expected.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), copied, ignoreCase: true);
             await page.Sections.Single().Entries.CopySha1ThumbprintCommand.ExecuteAsync(Item(title));
             Assert.Equal(expected.Thumbprint, copied);
-            Assert.Empty(personal.UsesOf(Item(title).Entry.Id));
+            Assert.Empty(workspace.Open.Databases.All[0].UsesOf(Item(title).Entry.Id));
         }
 
         Assert.True(Item("SSH").CanCopyPublicKey);
@@ -401,7 +412,7 @@ public sealed class AppTests : IDisposable
         Assert.False(Item("Mail").CanCopyPublicKey);
         Assert.False(Item("Mail").CanCopyThumbprint);
         ShowOnBothScreens(language, "20-key-pairs", workspace, workspace);
-        workspace.Navigator.Go(new EntryPage(workspace, personal.Id, Item("Server").Entry.Id));
+        workspace.Navigator.Go(new EntryPage(workspace, workspace.Open.Databases.All[0].Id, Item("Server").Entry.Id));
         Assert.Contains(((EntryPage)workspace.Navigator.Current!).Fields, field => field.Label == Texts.Get("field.sha1Thumbprint") && field.Shown == expected.Thumbprint);
     });
 
@@ -412,18 +423,18 @@ public sealed class AppTests : IDisposable
     {
         Texts.Use(language);
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
-        var personal = workspace.Open.Databases.All[0];
-        var page = new DatabasePage(workspace, personal.Id);
+        var page = new DatabasePage(workspace, workspace.Open.Databases.All[0].Id);
         workspace.Navigator.Go(page);
         string[] Shown() => [.. page.Sections.Select(section => $"{section.Name}: {string.Join(", ", section.Entries.Items.Select(item => item.Title).Order())}")];
         Assert.True(page.IsEmpty);
 
-        workspace.Change(_ => personal.Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" }));
+        await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite" }));
         page.Refresh();
         Assert.Equal([": Mail"], Shown());
 
-        workspace.Change(_ =>
+        await workspace.ChangeAsync(vault =>
         {
+            var personal = vault.Databases.All[0];
             personal.Add(new EntryDraft { Title = "Well", UserName = "obelix", Password = "granite", Group = "Village" });
             personal.Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Group = "Shops" });
             personal.Add(new EntryDraft { Title = "Fish shop", UserName = "obelix", Password = "granite", Group = "Shops" });
@@ -452,30 +463,29 @@ public sealed class AppTests : IDisposable
         Texts.Use(language);
         string? copied = null;
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()) { Copied = secret => copied = secret });
-        var personal = workspace.Open.Databases.All[0];
-        var page = new DatabasePage(workspace, personal.Id);
+        var page = new DatabasePage(workspace, workspace.Open.Databases.All[0].Id);
         workspace.Navigator.Go(page);
-        var editor = new EntryEditorPage(workspace, personal.Id, null, string.Empty) { Name = "Kram", Kind = KindOption.All.First(option => option.Kind == EntryKind.RecoveryKey) };
+        var editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, null) { Name = "Kram", Kind = KindOption.All.First(option => option.Kind == EntryKind.RecoveryKey) };
         workspace.Navigator.Go(editor);
         Assert.Empty(editor.RecoveryKey);
         editor.RecoveryKey = " MENHIR-1234\nDOLMEN-5678\n";
         ShowOnBothScreens(language, "28-recovery-key-editor", workspace, workspace);
-        editor.SaveCommand.Execute(null);
+        await editor.SaveCommand.ExecuteAsync(null);
 
         var item = page.Sections.Single().Entries.Items.Single();
-        Assert.Equal("MENHIR-1234\nDOLMEN-5678", item.Entry.Password);
+        Assert.Empty(item.Entry.Password);
         Assert.Equal(Texts.Get("kind.RecoveryKey"), item.Detail);
         await page.Sections.Single().Entries.CopyPasswordCommand.ExecuteAsync(item);
-        Assert.Equal(item.Entry.Password, copied);
-        Assert.Equal(UseKind.Copied, Assert.Single(personal.UsesOf(item.Entry.Id)).Kind);
+        Assert.Equal("MENHIR-1234\nDOLMEN-5678", copied);
+        Assert.Equal(UseKind.Copied, Assert.Single(workspace.Open.Databases.All[0].UsesOf(item.Entry.Id)).Kind);
         Assert.StartsWith(Texts.Get("field.recoveryKey"), workspace.Activity.Notice, StringComparison.Ordinal);
 
         // The history joins everything within one second.
         await Task.Delay(TimeSpan.FromSeconds(1.1), TestContext.Current.CancellationToken);
-        editor = new EntryEditorPage(workspace, personal.Id, item.Entry.Id, string.Empty) { RecoveryKey = "MENHIR-9999" };
+        editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, await OpenAsync(workspace)) { RecoveryKey = "MENHIR-9999" };
         workspace.Navigator.Go(editor);
-        editor.SaveCommand.Execute(null);
-        var entry = new EntryPage(workspace, personal.Id, item.Entry.Id);
+        await editor.SaveCommand.ExecuteAsync(null);
+        var entry = new EntryPage(workspace, workspace.Open.Databases.All[0].Id, item.Entry.Id);
         workspace.Navigator.Go(entry);
         var field = entry.Fields.Single(row => row.IsSecret);
         Assert.Equal(Texts.Get("field.recoveryKey"), field.Label);
@@ -490,11 +500,11 @@ public sealed class AppTests : IDisposable
         var yubiKey = new FakeYubiKey();
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
         var personal = workspace.Open.Databases.All[0].Id;
-        workspace.Navigator.Go(new EntryEditorPage(workspace, personal, null, string.Empty) { Kind = KindOption.All.First(option => option.Kind == EntryKind.KeyPair), Name = "release", IsUseOnly = true });
+        workspace.Navigator.Go(new EntryEditorPage(workspace, personal, null) { Kind = KindOption.All.First(option => option.Kind == EntryKind.KeyPair), Name = "release", IsUseOnly = true });
         var editor = (EntryEditorPage)workspace.Navigator.Current!;
         await editor.CreateKeyPairCommand.ExecuteAsync(KeyPairKind.P256);
         await editor.CreateCertificateCommand.ExecuteAsync(null);
-        editor.SaveCommand.Execute(null);
+        await editor.SaveCommand.ExecuteAsync(null);
         await using var desk = new RequestDesk(workspace);
         var touches = yubiKey.Touches;
         var isBusy = true;
@@ -536,15 +546,15 @@ public sealed class AppTests : IDisposable
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
         var database = workspace.Open.Databases.All[0];
         var pair = KeyPair.Create(KeyPairKind.P256);
-        workspace.Change(_ => database.Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "release", PrivateKey = pair.PrivateKey, UseOnly = true }));
-        workspace.Navigator.Go(new EntryEditorPage(workspace, database.Id, database.Entries[0].Id, string.Empty));
+        await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Kind = EntryKind.KeyPair, Title = "release", PrivateKey = pair.PrivateKey, UseOnly = true }));
+        workspace.Navigator.Go(new EntryEditorPage(workspace, database.Id, await OpenAsync(workspace)));
         var editor = (EntryEditorPage)workspace.Navigator.Current!;
 
         Assert.Empty(editor.PrivateKey);
         await editor.CreateCertificateCommand.ExecuteAsync(null);
-        editor.SaveCommand.Execute(null);
+        await editor.SaveCommand.ExecuteAsync(null);
 
-        var entry = workspace.Open.Databases.All[0].Entries[0];
+        var entry = await OpenAsync(workspace);
         Assert.Equal(pair.PrivateKey, entry.PrivateKey);
         Assert.True(entry.UseOnly);
         Assert.StartsWith("-----BEGIN CERTIFICATE-----", entry.Certificate, StringComparison.Ordinal);
@@ -576,20 +586,22 @@ public sealed class AppTests : IDisposable
         Assert.Equal(ShellProblem.Refused, (await signingIn).Problem);
 
         var database = workspace.Open.Databases.All[0];
-        var entry = Assert.Single(database.Entries);
+        Assert.Empty(Assert.Single(database.Entries).Passkey!.PrivateKey);
+        var entry = await OpenAsync(workspace);
         workspace.Navigator.Go(new EntryPage(workspace, database.Id, entry.Id));
         Save(window, $"{language}-21-passkey-entry");
-        var editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        var editor = new EntryEditorPage(workspace, database.Id, entry);
         workspace.Navigator.Go(editor);
         Save(window, $"{language}-22-passkey-editor");
         editor.Name = "Post";
-        editor.SaveCommand.Execute(null);
-        Assert.Equal(("Post", entry.Passkey), (workspace.Open.Databases.All[0].Entries[0].Title, workspace.Open.Databases.All[0].Entries[0].Passkey));
+        await editor.SaveCommand.ExecuteAsync(null);
+        var renamed = await OpenAsync(workspace);
+        Assert.Equal(("Post", entry.Passkey), (renamed.Title, renamed.Passkey));
 
-        editor = new EntryEditorPage(workspace, database.Id, entry.Id, string.Empty);
+        editor = new EntryEditorPage(workspace, database.Id, renamed);
         workspace.Navigator.Go(editor);
         editor.RemovePasskeyCommand.Execute(null);
-        editor.SaveCommand.Execute(null);
+        await editor.SaveCommand.ExecuteAsync(null);
         Assert.Null(workspace.Open.Databases.All[0].Entries[0].Passkey);
         window.Close();
     });
@@ -604,7 +616,7 @@ public sealed class AppTests : IDisposable
         var lost = Assert.IsType<RecoveryCodePage>(workspace.Navigator.Current).Code;
         Assert.Equal(TimeSpan.FromMinutes(15), workspace.Patience);
 
-        platform.LeaveApp();
+        platform.LockScreen();
         await workspace.UnlockAsync();
         var overview = Assert.IsType<OverviewPage>(workspace.Navigator.Current);
         Assert.True(overview.IsRecoveryCodeMissing);
@@ -632,7 +644,7 @@ public sealed class AppTests : IDisposable
         const string Page = "https://shop.example";
         var yubiKey = new FakeYubiKey();
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
-        workspace.Open.Databases.All[0].Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Website = "boar.example" });
+        await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Boar shop", UserName = "obelix", Password = "granite", Website = "boar.example" }));
         workspace.Lock();
         var desk = new FillDesk(workspace);
         var touches = yubiKey.Touches;
@@ -656,19 +668,20 @@ public sealed class AppTests : IDisposable
     public Task Each_database_has_its_own_password_rules_and_one_password_can_differ() => Run(async () =>
     {
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
-        var database = workspace.Open.Databases.All[0];
-        var other = workspace.Open.Databases.Create("Other");
-        var settings = new DatabaseSettingsPage(workspace, database.Id);
+        var id = workspace.Open.Databases.All[0].Id;
+        await workspace.ChangeAsync(vault => vault.Databases.Create("Other"));
+        PasswordRecipe Recipe() => workspace.Open.Databases.Find(id)!.Recipe;
+        var settings = new DatabaseSettingsPage(workspace, id);
         settings.Rules.Length = "4";
-        settings.SaveRulesCommand.Execute(null);
-        Assert.Equal(24, database.Recipe.Length);
+        await settings.SaveRulesCommand.ExecuteAsync(null);
+        Assert.Equal(24, Recipe().Length);
         settings.Rules.Length = "40";
         settings.Rules.HasSymbols = false;
-        settings.SaveRulesCommand.Execute(null);
-        Assert.Equal((40, string.Empty), (database.Recipe.Length, database.Recipe.Symbols));
-        Assert.Equal(new PasswordRecipe(), other.Recipe);
+        await settings.SaveRulesCommand.ExecuteAsync(null);
+        Assert.Equal((40, string.Empty), (Recipe().Length, Recipe().Symbols));
+        Assert.Equal(new PasswordRecipe(), workspace.Open.Databases.All.Single(database => database.Id != id).Recipe);
 
-        var editor = new EntryEditorPage(workspace, database.Id, null, string.Empty);
+        var editor = new EntryEditorPage(workspace, id, null);
         Assert.Equal(40, editor.Password.Length);
         Assert.All(editor.Password, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
         editor.Rules.Length = "12";
@@ -678,7 +691,7 @@ public sealed class AppTests : IDisposable
         Assert.Equal("typed by hand", editor.Password);
         editor.GenerateCommand.Execute(null);
         Assert.Equal(50, editor.Password.Length);
-        Assert.Equal(40, database.Recipe.Length);
+        Assert.Equal(40, Recipe().Length);
     });
 
     [Fact]
@@ -753,8 +766,11 @@ public sealed class AppTests : IDisposable
         var exports = Directory.CreateDirectory(Path.Combine(this.folder, "exports")).FullName;
         var (storage, starts) = TestStorage.Create(exports);
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()), storage);
-        workspace.Open.Databases.Create("Family").Add(new EntryDraft { Title = "Wifi", Password = "granite" });
-        workspace.Open.Databases.Create("Work");
+        await workspace.ChangeAsync(vault =>
+        {
+            vault.Databases.Create("Family").Add(new EntryDraft { Title = "Wifi", Password = "granite" });
+            vault.Databases.Create("Work");
+        });
         var overview = (OverviewPage)workspace.Navigator.Current!;
 
         overview.ExportCommand.Execute(null);
@@ -854,7 +870,8 @@ public sealed class AppTests : IDisposable
         Assert.Contains($"theirs: {Texts.Get("import.skipped.OtherKey")}", done.Message, StringComparison.Ordinal);
         Assert.EndsWith(Texts.Get("import.storeStays"), done.Message, StringComparison.Ordinal);
         Assert.Single(workspace.Open.Databases.All);
-        Assert.Equal(("mail", "Village", "obelix", "granite"), mine.Entries.Select(entry => (entry.Title, entry.Group, entry.UserName, entry.Password)).Single());
+        var entry = await OpenAsync(workspace);
+        Assert.Equal(("mail", "Village", "obelix", "granite"), (entry.Title, entry.Group, entry.UserName, entry.Password));
     });
 
     [Fact]
@@ -878,11 +895,11 @@ public sealed class AppTests : IDisposable
     {
         Texts.Use(language);
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()));
-        var database = workspace.Open.Databases.All[0];
         var pair = KeyPair.Create(KeyPairKind.P256);
         string EndingIn(int days) => KeyPair.CreateCertificate(pair.PrivateKey, "web", TimeProvider.System.GetUtcNow().AddYears(-50).AddDays(days));
-        workspace.Change(_ =>
+        await workspace.ChangeAsync(vault =>
         {
+            var database = vault.Databases.All[0];
             database.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Fine", Certificate = EndingIn(40) });
             database.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Soon", Certificate = EndingIn(20) });
             database.Add(new EntryDraft { Kind = EntryKind.Certificate, Title = "Over", Certificate = EndingIn(-3) });
@@ -895,7 +912,7 @@ public sealed class AppTests : IDisposable
         overview.Expiring.OpenCommand.Execute(overview.Expiring.Items.Single(item => item.Title == "Soon"));
         Assert.True(Assert.IsType<EntryPage>(workspace.Navigator.Current).HasWarning);
         ShowOnBothScreens(language, "17-expiring-entry", workspace, workspace);
-        workspace.Navigator.Go(new EntryPage(workspace, database.Id, database.Entries.Single(entry => entry.Title == "Fine").Id));
+        workspace.Navigator.Go(new EntryPage(workspace, workspace.Open.Databases.All[0].Id, workspace.Open.Databases.All[0].Entries.Single(entry => entry.Title == "Fine").Id));
         Assert.False(((EntryPage)workspace.Navigator.Current).HasWarning);
         Assert.Contains(((EntryPage)workspace.Navigator.Current).Fields, field => field.Label == Texts.Get("field.validUntil"));
     });
@@ -907,7 +924,7 @@ public sealed class AppTests : IDisposable
         await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, new FakeYubiKey()), TestStorage.Create(backups).Provider);
         var overview = (OverviewPage)workspace.Navigator.Current!;
         Assert.False(overview.HasBackupReminder);
-        workspace.Change(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail" }));
+        await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail" }));
         Assert.Equal(Texts.Get("backup.missing"), overview.BackupReminder);
         ShowOnBothScreens("en", "18-backup", workspace, workspace);
 
@@ -949,12 +966,149 @@ public sealed class AppTests : IDisposable
         var platform = new TestPlatform(this.folder, new FakeYubiKey());
         await using var workspace = await CreateVaultAsync(platform);
         workspace.Lock();
-        platform.IsAway = true;
+        platform.IsScreenLocked = true;
         await workspace.UnlockAsync();
         Assert.False(workspace.IsOpen);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public Task The_list_stays_open_without_secrets_and_one_touch_opens_one_entry(string language) => Run(async () =>
+    {
+        Texts.Use(language);
+        string? copied = null;
+        var yubiKey = new FakeYubiKey();
+        var platform = new TestPlatform(this.folder, yubiKey) { Copied = secret => copied = secret };
+        await using var workspace = await CreateVaultAsync(platform);
+        await workspace.ChangeAsync(vault =>
+        {
+            vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", UserName = "obelix", Password = "granite", Notes = "under the menhir" });
+            vault.Databases.All[0].Add(new EntryDraft { Title = "Wifi", Password = "basalt" });
+        });
+        var database = workspace.Open.Databases.All[0];
+        Assert.True(workspace.Open.IsResting);
+        Assert.All(database.Entries, entry => Assert.Equal((string.Empty, string.Empty, true), (entry.Password, entry.Notes, entry.HasPassword)));
+        var page = new EntryPage(workspace, database.Id, database.Entries[0].Id);
+        workspace.Navigator.Go(page);
+        FieldRow Row(string name) => page.Fields.Single(row => row.Name == name);
+        var touches = yubiKey.Touches;
+
+        await Row("userName").CopyCommand.ExecuteAsync(null);
+        Assert.Equal(("obelix", touches), (copied, yubiKey.Touches));
+        Assert.DoesNotContain("menhir", Row("notes").Shown, StringComparison.Ordinal);
+        ShowOnBothScreens(language, "30-closed-entry", workspace, workspace);
+        await Row("password").CopyCommand.ExecuteAsync(null);
+        Assert.Equal(("granite", touches + 1), (copied, yubiKey.Touches));
+        Assert.Equal("under the menhir", Row("notes").Shown);
+        Assert.NotEqual("granite", Row("password").Shown);
+        await Row("password").RevealCommand.ExecuteAsync(null);
+        Assert.Equal(("granite", touches + 1), (Row("password").Shown, yubiKey.Touches));
+        Assert.True(workspace.Open.IsResting);
+        Assert.Equal(UseKind.Copied, Assert.Single(workspace.Open.Databases.All[0].UsesOf(database.Entries[0].Id)).Kind);
+        ShowOnBothScreens(language, "31-opened-entry", workspace, workspace);
+
+        workspace.PutAway();
+        Assert.Same(page, workspace.Navigator.Current);
+        Assert.Null(Row("password").Value);
+        Assert.NotEqual("granite", Row("password").Shown);
+        await Row("password").RevealCommand.ExecuteAsync(null);
+        Assert.Equal(("granite", touches + 2), (Row("password").Shown, yubiKey.Touches));
+        workspace.Navigator.Back();
+        Assert.Empty(page.Fields);
+    });
+
+    [Fact]
+    public Task Without_the_YubiKey_nothing_changes_and_an_edit_is_not_lost() => Run(async () =>
+    {
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(this.folder, yubiKey));
+        var editor = new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, null) { Name = "Mail", Password = "granite" };
+        workspace.Navigator.Go(editor);
+
+        yubiKey.IsMissing = true;
+        await editor.SaveCommand.ExecuteAsync(null);
+        Assert.Same(editor, workspace.Navigator.Current);
+        Assert.Empty(workspace.Open.Databases.All[0].Entries);
+        Assert.Equal("granite", editor.Password);
+
+        yubiKey.IsMissing = false;
+        await editor.SaveCommand.ExecuteAsync(null);
+        Assert.IsType<OverviewPage>(workspace.Navigator.Current);
+        Assert.Equal("granite", (await OpenAsync(workspace)).Password);
+    });
+
+    [Fact]
+    public Task An_editor_nobody_uses_closes_and_the_list_closes_where_the_screen_lock_goes_unnoticed() => Run(async () =>
+    {
+        var yubiKey = new FakeYubiKey();
+        await using var workspace = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "windows"), yubiKey));
+        await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", Password = "granite" }));
+        workspace.Navigator.Go(new EntryEditorPage(workspace, workspace.Open.Databases.All[0].Id, await OpenAsync(workspace)));
+        workspace.PutAway();
+        Assert.IsType<OverviewPage>(workspace.Navigator.Current);
+        Assert.Equal(Texts.Get("entry.editClosed"), workspace.Activity.Notice);
+        workspace.PutAway();
+        Assert.True(workspace.IsOpen);
+
+        await using var elsewhere = await CreateVaultAsync(new TestPlatform(Path.Combine(this.folder, "linux"), yubiKey) { NoticesScreenLock = false });
+        elsewhere.PutAway();
+        Assert.False(elsewhere.IsOpen);
+    });
+
+    [Fact]
+    public Task With_the_recovery_code_everything_stays_open_until_there_is_a_new_YubiKey() => Run(async () =>
+    {
+        var yubiKey = new FakeYubiKey();
+        var platform = new TestPlatform(this.folder, yubiKey);
+        await using var workspace = new Workspace(platform, new Files(() => null), new SecretClipboard(() => null, platform.CopySecret));
+        workspace.Start();
+        await Assert.IsType<WelcomePage>(workspace.Navigator.Current).CreateCommand.ExecuteAsync(null);
+        var code = Assert.IsType<RecoveryCodePage>(workspace.Navigator.Current).Code;
+        workspace.PutAway();
+        Assert.False(workspace.IsOpen);
+
+        await workspace.UnlockAsync(code);
+        var touches = yubiKey.Touches;
+        Assert.False(workspace.Open.IsResting);
+        Assert.True(await workspace.ChangeAsync(vault => vault.Databases.All[0].Add(new EntryDraft { Title = "Mail", Password = "granite" })));
+        Assert.Equal("granite", (await OpenAsync(workspace)).Password);
+        Assert.Equal(touches, yubiKey.Touches);
+        workspace.PutAway();
+        Assert.False(workspace.IsOpen);
+
+        await workspace.UnlockAsync(code);
+        workspace.TrustYubiKeyAgain();
+        Assert.True(workspace.Open.IsResting);
+    });
+
     public void Dispose() => Directory.Delete(this.folder, recursive: true);
+
+    private static async Task<Entry> OpenAsync(Workspace workspace)
+    {
+        Entry? entry = null;
+        Assert.True(await workspace.WakeAsync(_ =>
+        {
+            entry = workspace.Open.Databases.All.SelectMany(database => database.Entries).Single();
+            return Task.CompletedTask;
+        }));
+        return entry!;
+    }
+
+    // Changes may arrive one by one.
+    private static async Task ShowNewsUntilAsync(string detail, params SyncPage[] pages)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (pages.Any(page => page.HasNews || page.Detail != detail))
+        {
+            foreach (var page in pages.Where(page => page.HasNews))
+            {
+                await page.ShowNewsCommand.ExecuteAsync(null);
+            }
+
+            await Task.Delay(20, timeout.Token);
+        }
+    }
 
     private static async Task<Workspace> CreateVaultAsync(IPlatform platform, IStorageProvider? storage = null)
     {
@@ -995,7 +1149,12 @@ public sealed class AppTests : IDisposable
     // The phone changes something before it ever meets the laptop again.
     private static async Task AddPhoneAsync(Workspace laptop, TestPlatform phone, FakeYubiKey yubiKey, Action<Database> change)
     {
-        using var offer = new LinkOffer(laptop.Open);
+        using var offer = new LinkOffer(laptop.Open, null, link => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            LinkedDevice? linked = null;
+            Assert.True(await laptop.WakeAsync(async _ => linked = await link(laptop.Open)));
+            return linked!;
+        }));
         var place = new VaultPlace(Path.Combine(phone.DataFolder, "vault"), phone.Protection, TimeProvider.System);
         var joining = LinkScan.JoinAsync(offer.Code, place, "Phone", new Network.Agreeing(), default);
         await offer.AcceptAsync(new Network.Agreeing(), default);

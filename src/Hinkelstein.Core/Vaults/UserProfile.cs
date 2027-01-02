@@ -11,7 +11,7 @@ public sealed class UserProfile
     public string UserName => this.session.Keyring.UserName;
 
     // Derived from the person's key, so nobody can claim someone else's.
-    public string ShortId => Fingerprint.Shorten(this.session.Person.Id);
+    public string ShortId => Fingerprint.Shorten(this.session.PersonId);
 
     public string DisplayName => this.UserName.Length > 0 ? this.UserName : this.ShortId;
 

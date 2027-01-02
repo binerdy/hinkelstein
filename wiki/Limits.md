@@ -22,7 +22,9 @@ What Hinkelstein cannot do, so you can decide for yourself.
 
 ## What no password manager can prevent
 
-- **Malware on your computer while you use it.** It can read what you type, copy or fill in. Because every request needs a touch and releases one entry, it does not get everything at once.
+- **Malware on your computer while you use it.** It can read what you type, copy or fill in. Every secret needs a touch, and a request from a browser or a program releases one entry only. But at the moment you touch, malware could take more than you asked for.
+- **Someone at your unlocked computer or phone.** They can read the list: names, user names and websites, but no secret. Lock the screen when you leave.
+- **Traces in memory.** Hinkelstein wipes its keys at once. Text that was on the screen can stay in the memory of the computer for a while.
 - **People you shared with.** They can keep what they have seen.
 - **You, saving an attachment.** That copy is not encrypted. Hinkelstein tells you before.
 

@@ -19,6 +19,7 @@ public sealed class LinkOffer : IDisposable
 
     private readonly OpenVault vault;
     private readonly SyncHub? hub;
+    private readonly Func<Func<OpenVault, Task<LinkedDevice>>, Task<LinkedDevice>> open;
     private readonly TcpListener listener = new(IPAddress.Any, 0);
     private readonly TunnelDoor door;
     private readonly int port;
@@ -30,10 +31,12 @@ public sealed class LinkOffer : IDisposable
     private volatile bool isClosed;
 
     // With a hub, the new device can fetch its databases through the same tunnel.
-    public LinkOffer(OpenVault vault, SyncHub? hub = null)
+    // A resting vault has to be opened for the moment in which both agree, because only then its keys are needed.
+    public LinkOffer(OpenVault vault, SyncHub? hub = null, Func<Func<OpenVault, Task<LinkedDevice>>, Task<LinkedDevice>>? open = null)
     {
         this.vault = vault;
         this.hub = hub;
+        this.open = open ?? (link => link(vault));
         this.listener.Start();
         this.port = ((IPEndPoint)this.listener.LocalEndpoint).Port;
         this.door = new TunnelDoor(this.ReceiveAsync);
@@ -87,6 +90,19 @@ public sealed class LinkOffer : IDisposable
         this.secret.Dispose();
     }
 
+    private static async Task<LinkedDevice> WelcomeAsync(LinkConversation conversation, LinkIntroduction other, OpenVault opened)
+    {
+        var session = opened.Session;
+        var certificate = other.Certificate ?? session.Person.Certify(conversation.PeerKey);
+        var welcome = other.Certificate is null
+            ? new LinkWelcome(IsAgreed: true, certificate, session.Vault.Lock)
+            : opened.Devices.Welcome(certificate);
+        var answer = await conversation.WelcomeAsync(welcome).ConfigureAwait(false);
+        var device = opened.Devices.Add(certificate, other, conversation.Channel);
+        opened.Devices.TakeOver(answer.VaultLock);
+        return device;
+    }
+
     private async Task<HandshakeResult> WaitForDeviceAsync(CancellationToken cancellation)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation, this.expiring.Token);
@@ -108,16 +124,10 @@ public sealed class LinkOffer : IDisposable
 
     private async Task<LinkedDevice> LinkAsync(HandshakeResult connection, ILinkDialog dialog, CancellationToken cancellation)
     {
-        var session = this.vault.Session;
         var conversation = new LinkConversation(connection, dialog, cancellation);
-        var other = await conversation.IntroduceAsync(session.Introduce()).ConfigureAwait(false);
-        var certificate = other.Certificate ?? session.Person.Certify(connection.PeerKey);
-        var answer = await conversation.AgreeAsync(other, certificate.Person == session.Person.Id, () => other.Certificate is null
-            ? new LinkWelcome(IsAgreed: true, certificate, session.Vault.Lock)
-            : this.vault.Devices.Welcome(certificate)).ConfigureAwait(false);
-        var device = this.vault.Devices.Add(certificate, other, connection.Channel);
-        this.vault.Devices.TakeOver(answer.VaultLock);
-        return device;
+        var other = await conversation.IntroduceAsync(this.vault.Session.Introduce()).ConfigureAwait(false);
+        await conversation.AskAsync(other, other.Certificate is null || other.Certificate.Person == this.vault.Session.PersonId).ConfigureAwait(false);
+        return await this.open(opened => WelcomeAsync(conversation, other, opened)).ConfigureAwait(false);
     }
 
     private async Task ListenAsync(CancellationToken cancellation)

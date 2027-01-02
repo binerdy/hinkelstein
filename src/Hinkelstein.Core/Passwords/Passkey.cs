@@ -11,6 +11,8 @@ public sealed record Passkey(string Id, string Site, string User, string UserNam
     // The app that made the passkey, if it was not a website.
     public string? App { get; init; }
 
+    public Passkey WithoutSecrets() => this with { PrivateKey = string.Empty, Secret = null };
+
     public string Print() => JsonSerializer.Serialize(this, PasswordsJson.Default.Passkey);
 
     // Null if there is none, or one that only a newer version understands.

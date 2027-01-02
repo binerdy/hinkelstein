@@ -14,6 +14,7 @@ internal sealed class VaultSession(Vault vault, OpenedLock opened) : IDisposable
     private readonly Dictionary<string, Database> databases = [];
     private readonly HashSet<string> damaged = [];
     private string lockVersion = vault.Lock.Version;
+    private PersonIdentity? person;
 
     public Vault Vault => vault;
 
@@ -25,7 +26,15 @@ internal sealed class VaultSession(Vault vault, OpenedLock opened) : IDisposable
 
     public Keyring Keyring { get; private set; } = null!;
 
-    public PersonIdentity Person { get; private set; } = null!;
+    public PersonIdentity Person
+    {
+        get => this.person ?? throw new InvalidOperationException("This needs the YubiKey.");
+        private set => this.person = value;
+    }
+
+    public string PersonId => this.Own.Identity.Person;
+
+    public bool IsResting { get; private set; }
 
     public OpenedLock OpenedBy => opened;
 
@@ -141,6 +150,20 @@ internal sealed class VaultSession(Vault vault, OpenedLock opened) : IDisposable
         return new Confirmation();
     }
 
+    // The names stay for the list. Keys and secrets go, and only the YubiKey brings them back.
+    public void Rest()
+    {
+        this.IsResting = true;
+        foreach (var database in this.databases.Values)
+        {
+            database.Rest();
+        }
+
+        this.Keyring.Rest();
+        this.person?.Dispose();
+        this.person = null;
+    }
+
     public void Dispose()
     {
         foreach (var database in this.databases.Values)
@@ -149,7 +172,7 @@ internal sealed class VaultSession(Vault vault, OpenedLock opened) : IDisposable
         }
 
         this.Keyring.Dispose();
-        this.Person.Dispose();
+        this.person?.Dispose();
     }
 
     // One damaged database must not lock the others away.

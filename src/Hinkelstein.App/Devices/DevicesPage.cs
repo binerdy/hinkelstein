@@ -73,13 +73,16 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
             return;
         }
 
-        await workspace.Activity.RunAsync("busy.link", async cancellation =>
+        LinkedDevice? device = null;
+        if (await workspace.WakeAsync(async cancellation =>
         {
-            var device = await LinkScan.LinkAsync(code, workspace.Open, new LinkQuestions(workspace), cancellation);
-            workspace.Change(vault => vault.Refresh());
-            workspace.Activity.Tell(Texts.Format("link.done", device.Name));
+            workspace.Activity.Continue("busy.link");
+            device = await LinkScan.LinkAsync(code, workspace.Open, new LinkQuestions(workspace), cancellation);
+        }))
+        {
+            workspace.Activity.Tell(Texts.Format("link.done", device!.Name));
             _ = FirstSync.RunAsync(workspace.Sync, code);
-        });
+        }
     }
 
     [RelayCommand]
@@ -88,7 +91,7 @@ public sealed partial class DevicesPage(Workspace workspace) : Page
         var question = new Question { Title = Texts.Get("device.rename"), InputLabel = Texts.Get("name"), Input = row.Name, Accept = Texts.Get("save") };
         if (await workspace.AskAsync(question) && question.Input.Trim().Length > 0)
         {
-            workspace.Change(vault => vault.Devices.Rename(row.Device.Id, question.Input));
+            await workspace.ChangeAsync(vault => vault.Devices.Rename(row.Device.Id, question.Input));
         }
     }
 

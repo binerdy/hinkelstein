@@ -54,6 +54,8 @@ From this answer Hinkelstein derives a key pair, and the vault key is locked for
 
 Without PIN and touch, the YubiKey gives no answer. Hinkelstein always asks for the PIN, and a YubiKey without one is refused.
 
+**After every touch, the keys are wiped again.** What stays in memory while the list is open is the list itself, without secrets and without any key. So the next secret, and every change, needs the YubiKey.
+
 **Why no master password?** People can guess passwords, so programs slow the guessing down (Argon2). Here every secret has 256 random bits. There is nothing to guess and nothing to slow down.
 
 ## What does each change look like?
@@ -99,7 +101,8 @@ Every release carries two signatures: Ed25519, made inside a YubiKey with a touc
 | They have… | They see |
 | --- | --- |
 | a backup file | its date and rough size, how many databases and changes there are, the names you gave your YubiKeys |
-| your locked, switched-on phone or computer | the same. No titles, no user names, no passwords |
+| your switched-on phone or computer, list closed | the same. No titles, no user names, no passwords |
+| your switched-on phone or computer, list open | names, user names, websites, public keys, certificates. No passwords, no notes, no keys |
 | your Wi-Fi | that devices with Hinkelstein exist |
 | Cloudflare, during **Sync now** and linking over the internet | the internet addresses of both devices, when and how much they sync |
 | your YubiKey without the PIN | nothing. After eight attempts it is blocked for good |

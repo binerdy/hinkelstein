@@ -15,6 +15,7 @@ internal sealed class AndroidPlatform : IPlatform
     private readonly Application application;
     private readonly Foreground foreground;
     private readonly NfcReader nfc;
+    private readonly ScreenLock screenLock;
 
     public AndroidPlatform(Application application, Foreground foreground)
     {
@@ -24,12 +25,18 @@ internal sealed class AndroidPlatform : IPlatform
         this.Updater = new AndroidUpdater(application);
         application.RegisterActivityLifecycleCallbacks(this.foreground);
         this.foreground.Left += (_, _) => this.Left?.Invoke(this, EventArgs.Empty);
+        this.screenLock = new ScreenLock(application);
+        this.screenLock.Locked += (_, _) => this.Left?.Invoke(this, EventArgs.Empty);
         this.HearOtherDevices();
     }
 
     public event EventHandler? Left;
 
     public bool IsAway => this.foreground.IsAway;
+
+    public bool IsScreenLocked => this.screenLock.IsLocked;
+
+    public bool NoticesScreenLock => true;
 
     public string DataFolder => this.application.NoBackupFilesDir!.AbsolutePath;
 

@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using Hinkelstein.Core.Foundation.Cryptography;
+using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
 
 namespace Hinkelstein.Core.Foundation.Ssh;
@@ -8,9 +9,13 @@ internal sealed class SshKey(PrivateKey key)
 {
     private const uint WantsSha512 = 4;
 
-    public ReadOnlyMemory<byte> PublicKey { get; } = Describe(key);
+    public ReadOnlyMemory<byte> PublicKey { get; } = Describe(key.PublicKey);
 
-    public string PrintPublic() => $"{new SshReader(this.PublicKey).Text()} {Convert.ToBase64String(this.PublicKey.Span)}";
+    public static string PrintPublic(AsymmetricKeyParameter key)
+    {
+        var description = Describe(key);
+        return $"{new SshReader(description).Text()} {Convert.ToBase64String(description)}";
+    }
 
     // SHA-1 signatures, which old servers ask for by leaving the flags empty, are answered with SHA-256.
     public byte[] Sign(ReadOnlySpan<byte> message, uint flags)
@@ -30,12 +35,12 @@ internal sealed class SshKey(PrivateKey key)
         }
     }
 
-    private static byte[] Describe(PrivateKey key) => key.PublicKey switch
+    private static byte[] Describe(AsymmetricKeyParameter key) => key switch
     {
         RsaKeyParameters rsa => new SshWriter().Text("ssh-rsa")
             .Whole(rsa.Exponent.ToByteArrayUnsigned()).Whole(rsa.Modulus.ToByteArrayUnsigned()).ToArray(),
         Ed25519PublicKeyParameters edwards => new SshWriter().Text("ssh-ed25519").Bytes(edwards.GetEncoded()).ToArray(),
-        ECPublicKeyParameters curve => new SshWriter().Text($"ecdsa-sha2-nistp{key.CurveBits}").Text($"nistp{key.CurveBits}")
+        ECPublicKeyParameters curve => new SshWriter().Text($"ecdsa-sha2-nistp{curve.Parameters.Curve.FieldSize}").Text($"nistp{curve.Parameters.Curve.FieldSize}")
             .Bytes(curve.Q.GetEncoded(compressed: false)).ToArray(),
         _ => throw new CryptographicException("SSH does not know this kind of key."),
     };

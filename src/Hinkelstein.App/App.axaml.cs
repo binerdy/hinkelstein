@@ -15,6 +15,7 @@ public class App : Application
 {
     // Phones may throw a view away and ask for a new one, so the app keeps track of the latest.
     private ContentControl? view;
+    private MainFrame? frame;
 
     // Set by the program of each platform before the app starts.
     public static Func<IPlatform>? CreatePlatform { get; set; }
@@ -31,12 +32,13 @@ public class App : Application
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
-    // A phone draws nothing while the app is hidden, so a lock screen made in that time stays half empty.
+    // A phone draws nothing while the app is hidden, so whatever changed in that time stays half empty.
     public void ShowAgain()
     {
-        if (this.Workspace is { IsOpen: false } workspace)
+        this.Workspace?.NoteReturn();
+        if (this.Workspace is { Files.IsPicking: false })
         {
-            this.view?.Content = CreateView(workspace);
+            this.view?.Content = new MainView { DataContext = this.frame };
         }
     }
 
@@ -50,13 +52,11 @@ public class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static MainView CreateView(Workspace workspace) => new() { DataContext = new MainFrame(workspace) };
-
     private ContentControl ShowIn(Workspace workspace)
     {
         this.view = new ContentControl
         {
-            Content = CreateView(workspace),
+            Content = this.CreateView(workspace),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
         };
@@ -112,7 +112,13 @@ public class App : Application
     private void ShowInNewLanguage(Workspace workspace)
     {
         workspace.Navigator.Start(new SettingsPage(workspace));
-        this.view?.Content = CreateView(workspace);
+        this.view?.Content = this.CreateView(workspace);
+    }
+
+    private MainView CreateView(Workspace workspace)
+    {
+        this.frame = new MainFrame(workspace);
+        return new MainView { DataContext = this.frame };
     }
 
     private void UseTheme(AppTheme theme) => this.RequestedThemeVariant = theme switch

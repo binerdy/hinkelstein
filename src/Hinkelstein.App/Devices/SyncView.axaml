@@ -21,6 +21,7 @@
           </StackPanel>
         </Grid>
       </Border>
+      <Button Classes="primary" Command="{Binding ShowNewsCommand}" Content="{f:Text news.show}" IsVisible="{Binding HasNews}" HorizontalAlignment="Stretch" />
       <entries:ConflictListView DataContext="{Binding Conflicts}" />
       <Border Classes="card" IsVisible="{Binding HasCode}">
         <StackPanel Spacing="12">

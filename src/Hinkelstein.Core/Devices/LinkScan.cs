@@ -33,7 +33,7 @@ public static class LinkScan
         var conversation = new LinkConversation(connection, dialog, cancellation);
         var other = await conversation.IntroduceAsync(session.Introduce()).ConfigureAwait(false);
         var certificate = other.Certificate ?? throw new LinkRefusedException("The other device has no vault.");
-        var answer = await conversation.AgreeAsync(other, certificate.Person == session.Person.Id, () => vault.Devices.Welcome(certificate)).ConfigureAwait(false);
+        var answer = await conversation.AgreeAsync(other, certificate.Person == session.PersonId, () => vault.Devices.Welcome(certificate)).ConfigureAwait(false);
         var device = vault.Devices.Add(certificate, other, channel);
         vault.Devices.TakeOver(answer.VaultLock);
         return device;

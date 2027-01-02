@@ -23,6 +23,11 @@ internal sealed class PhonePlatform : IPlatform
 
     public bool IsAway { get; private set; }
 
+    public bool IsScreenLocked => false;
+
+    // iOS tells it only when there is a passcode, and never to a sleeping app.
+    public bool NoticesScreenLock => false;
+
     public string DataFolder { get; } = CreateDataFolder();
 
     public string DeviceName => UIDevice.CurrentDevice.Name;

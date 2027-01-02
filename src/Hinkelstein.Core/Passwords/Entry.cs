@@ -18,6 +18,13 @@ public sealed record Entry : EntryDraft
 
     public required IReadOnlyList<EntryConflict> Conflicts { get; init; }
 
+    // Fields that have a value, which only the YubiKey brings back.
+    public required IReadOnlySet<string> Withheld { get; init; }
+
+    public bool HasPassword => this.Password.Length > 0 || this.Withheld.Contains("password");
+
+    public bool HasPrivateKey => this.PrivateKey.Length > 0 || this.Withheld.Contains("privateKey");
+
     internal static Entry From(Record record, DateTimeOffset? lastUsedAt) =>
         new()
         {
@@ -29,6 +36,7 @@ public sealed record Entry : EntryDraft
             Conflicts = [.. record.Fields
                 .Where(field => field.Value.HasConflict)
                 .Select(field => new EntryConflict(field.Key, field.Value.Heads))],
+            Withheld = record.Fields.Where(field => field.Value.Current?.IsWithheld == true).Select(field => field.Key).ToHashSet(),
             Kind = Enum.TryParse<EntryKind>(record["kind"], out var kind) ? kind : EntryKind.Login,
             Title = record["title"] ?? string.Empty,
             Group = record["group"] ?? string.Empty,

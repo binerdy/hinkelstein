@@ -6,7 +6,7 @@
 
 1. On the device with your vault: **Devices → Link another device → Show code**.
 2. On the new device: **Link with my other device**, then scan the code. No camera? Copy the code as text.
-3. **Compare the number** on both screens. The same? Confirm on both.
+3. **Compare the number** on both screens. The same? Confirm on both, then touch your YubiKey on the device with your vault.
 4. Unlock the new device with your YubiKey.
 
 The code works once and for three minutes. It is a **secret**: if you copy it, send it only to the device you want to link.
@@ -19,6 +19,7 @@ The code works once and for three minutes. It is a **secret**: if you copy it, s
 
 - Devices find each other in the same Wi-Fi or home network, without the internet.
 - It works while the app is locked.
+- Something new arrived while the list is open? **Show new changes** appears at the bottom right. It needs your YubiKey, because what arrives is encrypted.
 - Your devices do not have to meet at the same time. A computer that is usually on passes changes from one phone to the next.
 - On a phone, Hinkelstein syncs only while the app is open.
 - Did two people change the same field at the same time? Hinkelstein keeps both and asks you which one is right.
